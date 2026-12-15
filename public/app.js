@@ -243,13 +243,14 @@ function isCycleValid() {
  const now = Date.now();
  return Boolean(snapshot?.connection?.billingConfigured && Number.isFinite(start) && Number.isFinite(end) && end > start && now >= start && now < end);
 }
-function claudeReady() { return Boolean(snapshot?.connection?.configured && isCycleValid()); }
+function claudeReady() { return Boolean(snapshot?.connection?.localModel || snapshot?.connection?.configured && isCycleValid()); }
 /** Whether paid work can run and, if not, the one thing in the way. Mirrors the gate of the server, from the snapshot. */
 function claudeStatus() {
  const {connection,budget}=snapshot,pilot=budget.pilot||{};
  const label=esc(connection.providerLabel||'Claude');
  const off=reason=>({state:'off',label:label+' no disponible',reason});
  if(connection.demo)return {state:'off',label:'Demo local',reason:'Ejemplos ficticios. Sin gasto.'};
+ if(connection.localModel)return {state:'ok',label:'Ollama · Local',reason:''};
  if(!connection.configured)return off('Falta la clave de API.');
  if(!connection.billingConfigured)return off('Falta el ciclo de facturación.');
  if(!isCycleValid())return off('El ciclo de facturación no está vigente.');
@@ -287,7 +288,7 @@ function renderBanner() {
  if(snapshot.connection.demo){
   banner.hidden=false;
   banner.innerHTML='<span>Demo · Datos ficticios. Los cambios se borran al salir.</span><a href="#opportunities/case/demo-turnos/idea">Evaluar un ejemplo</a>';
- } else if(!snapshot.connection.billingConfigured&&snapshot.connection.provider&&currentView==='signals'){
+ } else if(!snapshot.connection.localModel&&!snapshot.connection.billingConfigured&&snapshot.connection.provider&&currentView==='signals'){
   banner.hidden=false;
   banner.innerHTML='<span>Empieza por elegir un nicho. Para analizar señales, configura la IA y asigna un presupuesto.</span><button class="text-button" data-action="settings">Configurar</button>';
  } else if (world.status === 'budget_paused') {
@@ -1178,8 +1179,9 @@ function renderPrototypeTests(card,editable=false,locked=false){
 function renderOpportunityActions(o,state,{review=false}={}){
  const id=esc(o.id),eligibility=o.eligibility||{},open=state.open,claude=claudeStatus(),ready=claude.state==='ok'&&open,locked=state.locked;
  const research=o.research,hasIdea=Boolean(o.idea)&&!o.ideaStale,hasLab=Boolean(o.lab)&&!o.labStale,real=isRealSignal(o);
- const can={research:ready&&eligibility.canInvestigate===true,idea:ready&&eligibility.canIdea===true,lab:ready&&eligibility.canLab===true,neighborhood:ready&&eligibility.canAskNeighborhood===true,prototype:ready&&eligibility.canPrototype===true};
- const reasons={research:eligibility.researchBlockedReason,idea:eligibility.ideaBlockedReason,lab:eligibility.labBlockedReason,prototype:eligibility.prototypeBlockedReason,
+ const webIssue=ready&&snapshot.connection.webReady===false?'Para investigar con citas, habilita Anthropic en .env.':'';
+ const can={research:ready&&!webIssue&&eligibility.canInvestigate===true,idea:ready&&eligibility.canIdea===true,lab:ready&&eligibility.canLab===true,neighborhood:ready&&eligibility.canAskNeighborhood===true,prototype:ready&&eligibility.canPrototype===true};
+ const reasons={research:webIssue||eligibility.researchBlockedReason,idea:eligibility.ideaBlockedReason,lab:eligibility.labBlockedReason,prototype:eligibility.prototypeBlockedReason,
   // A process from before this step answers nothing about it: asking would fail, so the button waits for a restart and says so.
   neighborhood:eligibility.canAskNeighborhood===undefined?'Reinicia Assay para preguntar al barrio: el proceso en marcha es anterior a este paso.':eligibility.neighborhoodBlockedReason};
  // One primary action: the next stage this card can take.
@@ -1207,7 +1209,7 @@ function renderOpportunityActions(o,state,{review=false}={}){
  const guidance=real&&open&&o.caseVersion?ideaGuidance(o):'';
  const next=nextAction();
  // Without Claude every paid stage is blocked for one reason: it is said once, and every button points at it.
- const stopped=open&&claude.state!=='ok';
+ const stopped=open&&claude.state!=='ok'&&!snapshot.connection.demo;
  const paid=(action,label,busyLabel,symbol)=>{
   const stageBusy=state.busyStage[action],reason=ready&&!can[action]&&typeof reasons[action]==='string'?reasons[action]:'';
   // That only the owner can solve it is said once, above what there is to read: the stage it blocks points there.
@@ -1248,8 +1250,8 @@ function renderOpportunityActions(o,state,{review=false}={}){
   `<button type="button" class="button primary" data-action="see-hypotheses" data-focus-key="see-hypotheses:${id}">Ver hipótesis</button>`:
   `<button type="button" class="button primary" data-hypothesis-new="${id}" data-case-version="${esc(o.caseVersion)}" data-focus-key="start-task:${id}" aria-haspopup="dialog" ${locked?'disabled':''}>${unaddressable(o)?'Acotar la tarea':'Explorar hipótesis'}</button><span class="source-note">Sin coste · Elige una cita y prepara una propuesta</span>`:'';
  const prominent=next==='interview'?decisionButton:stages[next]||shortcut;
- const hypotheses=real&&o.caseVersion?renderHypotheses(o,{locked:locked||Boolean(reviewConfirm),canResearch:ready,
-  reason:claude.reason||claude.label,confirmId:scoped||'',confirmHTML:scoped?renderResearchConfirm(o,{review}):''}):'';
+ const hypotheses=real&&o.caseVersion?renderHypotheses(o,{locked:locked||Boolean(reviewConfirm),canResearch:ready&&!webIssue,
+  reason:webIssue||claude.reason||claude.label,confirmId:scoped||'',confirmHTML:scoped?renderResearchConfirm(o,{review}):''}):'';
  const context=action=>next===action?'':stages[action]||'';
  const manual=real&&!confirming?renderContrast(o,{locked:locked||Boolean(scoped),primary:next==='contrast',cards:snapshot.world.opportunities}):'';
  const after=inIdea&&!o.approved&&nextStep(o)!=='Revisar contradicción'&&!o.waitingCondition;
@@ -2499,7 +2501,7 @@ function startSignalsRun(pendingOnly=false,daily=false){
   if(plan.blockedReason){toast(plan.blockedReason,true);return;}
   signalsState.confirmRun=plan;
   closeMenus();renderView();
-  if(focusKeyed(daily?'confirm-run':'capture-cap'))document.activeElement?.scrollIntoView?.({block:'nearest'});
+  if(focusKeyed(daily||signalsData.captureBudget?.localModel?'confirm-run':'capture-cap'))document.activeElement?.scrollIntoView?.({block:'nearest'});
   return;
  }
  const plan=pendingOnly?pendingAnalysisPlan(signalsNow(),signalsState.nicheIds):runPlan(signalsNow(),signalsState);
@@ -2516,7 +2518,7 @@ async function confirmSignalsRun(){
   toast(claimed.blockedReason||'Ha cambiado el alcance. Revisa la búsqueda antes de confirmar.',true);return;
  }
  const body={...claimed.body};
- if(!preview.daily){
+ if(!preview.daily&&!signalsData.captureBudget?.localModel){
   const cap=Number(signalsState.captureCap);
   if(!Number.isFinite(cap)||cap<0.01||Math.round(cap*100)/100!==cap){toast('Elige un tope positivo con hasta dos decimales.',true);return;}
   body.captureCapUsd=cap;
@@ -3516,7 +3518,7 @@ $('#settings-form').addEventListener('submit',async event=>{
   selectSettingsPane('budget');
   showFormError('settings',`Las partidas superan el límite de ${usd(monthlyLimitUsd)} USD. Redistribúyelas o marca «Cambiar el límite».`);return;
  }
- if(assigned<=0){selectSettingsPane('budget');showFormError('settings','El presupuesto total debe ser mayor que cero.');return;}
+ if(assigned<=0&&!snapshot.connection.localModel){selectSettingsPane('budget');showFormError('settings','El presupuesto total debe ser mayor que cero.');return;}
  // The server preserves its own ceiling when omitted, even if another tab changed it.
  const body={settingsRevision:editingSettingsRevision,allocations,...(data.get('changeBudgetLimit')==='on'?{monthlyLimitUsd}:{}),...(monthly?{billingDay}:{billingCycleStart:start||null,billingCycleEnd:end||null}),pilotEnabled:data.get('pilotEnabled')==='on'};
  const apiKey=String(data.get('apiKey')||'').trim();

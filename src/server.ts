@@ -53,7 +53,7 @@ import { COUNCIL_MENTORS } from './council.ts';
 import { DAILY_DECISION_SCHEMA, DAILY_DECISION_SYSTEM, DAILY_DECISION_TOKENS, dailyDecisionContext, parseDailyDecision } from './daily-decision.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-if (!process.env.NODE_TEST_CONTEXT && process.env.ASSAY_DEMO !== '1' && existsSync(join(ROOT, '.env'))) loadEnvFile(join(ROOT, '.env'));
+if (import.meta.main && existsSync(join(ROOT, '.env'))) loadEnvFile(join(ROOT, '.env'));
 const BUILD_REVISION = (() => {
   if (process.env.ASSAY_BUILD_REVISION) return process.env.ASSAY_BUILD_REVISION;
   try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8', timeout: 1_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
@@ -218,14 +218,16 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   });
   const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const env = options.providerEnv ?? (options.demo ? {} : process.env);
-  const external = providerConfig(env);
+  const external = providerConfig(options.providerEnv ?? (import.meta.main ? env : {}));
+  const localModel = external?.provider === 'ollama' && !external.web;
+  const webDisabled = Boolean(external && !external.web || env.ASSAY_WEB_PROVIDER === 'off');
   const apiKey = () => options.demo ? null : settings.apiKey || env.ANTHROPIC_API_KEY || null;
   const configured = () => external ? Boolean(external.credential || external.provider === 'ollama') : Boolean(apiKey());
   const webReady = () => !options.demo && Boolean(apiKey()) && (external ? external.web : env.ASSAY_WEB_PROVIDER !== 'off');
   const captureModel = () => external?.model || settings.lifeModel;
   const providerState = () => ({
     provider: external?.provider || 'anthropic', providerLabel: external?.label || 'Claude',
-    webReady: webReady(), demo: Boolean(options.demo),
+    webReady: webReady(), localModel, demo: Boolean(options.demo),
     model: captureModel(), lifeModel: captureModel(), researchModel: external?.model || settings.researchModel,
     coverageModel: external?.model || DEFAULT_COVERAGE_MODEL,
   });
@@ -439,6 +441,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     recordActiveTime();
     if (!configured()) throw new Error('Introduce tu clave de API en Configuración. Se guarda solo en este equipo.');
     const summary = readBudget();
+    if (localModel) return summary;
     if (!summary.configured || !summary.cycleStart || !summary.cycleEnd) throw new Error('Configura las fechas del ciclo en Configuración.');
     if (currentTime() < Date.parse(summary.cycleStart) || currentTime() >= Date.parse(summary.cycleEnd)) throw new Error('El ciclo configurado no está vigente. Comprueba la renovación en Configuración.');
     if (summary.blockedReason || summary.exhausted) throw new Error(summary.blockedReason || 'El presupuesto disponible se ha agotado.');
@@ -448,7 +451,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
 
   // Every paid stage outside daily life shares this gate: key, cycle, budget and the pilot barrier.
   function requirePaidWork(purpose: PaidPurpose, readBudget?: () => ReturnType<BudgetLedger['summary']>) {
-    if (requireClaude(readBudget).pilot.enabled) throw new Error(`${PILOT_BARRIER} ${PAID_PURPOSE[purpose]}.`);
+    if (requireClaude(readBudget).pilot.enabled && !localModel) throw new Error(`${PILOT_BARRIER} ${PAID_PURPOSE[purpose]}.`);
   }
 
   function paidWorkBlockReason(purpose: PaidPurpose, readBudget?: () => ReturnType<BudgetLedger['summary']>): string | null {
@@ -758,7 +761,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   // Formerly the daily run implicitly researched up to three cards. Keep its sources and cadence
   // intact, but require an explicit limit before the independently billed phase can run.
   function dailyResearch() {
-    const saved = signals.getSetting('schedule.research');
+    const saved = webDisabled ? '0' : signals.getSetting('schedule.research');
     const configured = saved != null && /^[0-3]$/.test(saved);
     const consecutive = Math.max(0, Math.min(PAUSE_AFTER_NO_CITATIONS, Number(signals.getSetting('auto_research.without_sources')) || 0));
     return { configured, limit: configured ? Number(saved) : 0, consecutive, paused: consecutive >= PAUSE_AFTER_NO_CITATIONS };
@@ -902,9 +905,9 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       discourseHosts: DISCOURSE_HOSTS,
       thresholds: { minIndependentSignals: MIN_INDEPENDENT_SIGNALS }, scheduleSources: scheduleSources(),
       scheduleLimits: scheduleLimits(budget.categories.research), manualOverlapCheck: true,
-      captureBudget: { research: budget.categories.research, remainingUsd: budget.remainingUsd, webQueriesPerNiche: SOURCE_LIMITS.maxWebQueries,
+      captureBudget: { ...(localModel && { localModel:true }), research: budget.categories.research, remainingUsd: budget.remainingUsd, webQueriesPerNiche: SOURCE_LIMITS.maxWebQueries,
         appsPerNiche: SOURCE_LIMITS.maxApps, appBacklog: BACKLOG_RUNS * DEFAULT_MAX_ITEMS_PER_NICHE },
-      claude: paid, maxAutoResearch: external && !webReady() ? 0 : MAX_AUTO_RESEARCH,
+      claude: paid, maxAutoResearch: webDisabled ? 0 : MAX_AUTO_RESEARCH,
     };
   }
 
@@ -1158,6 +1161,8 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       const blocked = scheduleLimits().blockedReason;
       if (blocked) throw new Error(blocked);
     }
+    if (webDisabled && (request.autoResearch || request.sources?.includes('web_scout')))
+      throw new Error('La búsqueda con citas requiere habilitar Anthropic.');
     if (policy.paused && request.autoResearch > 0) throw new Error('La investigación automática está en pausa. Reactívala en Señales o elige «No investigar».');
     if (body.captureCapUsd !== undefined) {
       const cap = body.captureCapUsd;
@@ -1873,8 +1878,8 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     // a save that touches them must leave both or neither. Checked before anything is changed.
     if (redditClientId || redditClientSecret) {
       const kept = (saved: string | undefined, fromEnvironment: string | undefined) => (body.redditClear === true ? '' : saved) || fromEnvironment || '';
-      const nextId = redditClientId || kept(settings.redditClientId, process.env.REDDIT_CLIENT_ID);
-      const nextSecret = redditClientSecret || kept(settings.redditClientSecret, process.env.REDDIT_CLIENT_SECRET);
+      const nextId = redditClientId || kept(settings.redditClientId, env.REDDIT_CLIENT_ID);
+      const nextSecret = redditClientSecret || kept(settings.redditClientSecret, env.REDDIT_CLIENT_SECRET);
       if (!nextId || !nextSecret) throw new Error(`Reddit necesita los dos datos: falta ${nextId ? 'el secreto' : 'el identificador'} de la aplicación.`);
     }
     const configuration: Parameters<BudgetLedger['configure']>[0] = {};

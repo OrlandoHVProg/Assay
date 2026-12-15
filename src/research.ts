@@ -521,11 +521,15 @@ export async function checkPrototype(prototype: Record<string, unknown>, dataDir
     phase = 'página';
     const page = await context.newPage();
     page.on('pageerror', () => { blocked = true; });
-    // Supply the document on the first navigation. Assigning srcdoc via evaluate after the
-    // initial frame has loaded races its replacement under Chromium process isolation.
+    // Give the parent a site before attaching a sandboxed subframe. A fresh about:blank
+    // has no SiteInstance on some Linux Chrome builds. Fulfil this one navigation in
+    // memory, with no DNS or HTTP. All subsequent requests still hit the abort route.
     phase = 'marco';
+    const parent = 'http://assay.invalid/preview';
     const srcdoc = html.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-    await page.setContent(`<iframe sandbox="allow-scripts" width="370" height="800" srcdoc="${srcdoc}"></iframe>`, { waitUntil: 'domcontentloaded' });
+    await page.route(parent, route => route.fulfill({ contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><link rel="icon" href="data:,"><iframe sandbox="allow-scripts" width="370" height="800" srcdoc="${srcdoc}"></iframe>` }), { times: 1 });
+    await page.goto(parent, { waitUntil: 'domcontentloaded' });
     const frame = page.frameLocator('iframe');
     const state = frame.locator('[data-assay-state]');
     const example = frame.locator('[data-assay-example]');
@@ -546,10 +550,8 @@ export async function checkPrototype(prototype: Record<string, unknown>, dataDir
       return failed('El resultado no coincide o hubo un error al ejecutar la tarea sin red.');
     return { outcome: 'passed' as const, note: 'El botón cambió el estado visible al resultado esperado en Chromium a 390 px.' };
   } catch (error) {
-    if (process.env.ASSAY_FIXTURE_TRACE === '1' && process.env.GITHUB_ACTIONS === 'true' && error instanceof Error)
-      console.error(error.message.split('\n')[0].slice(0,160));
     // Surface the failed browser step without printing user material or generated HTML.
-    const action = error instanceof Error ? error.message.match(/^(locator\.\w+|page\.\w+|browser\.\w+|frame\.\w+|browserContext\.\w+)/)?.[0] : null;
+    const action = error instanceof Error ? error.message.match(/^(?:locator|page|browser|frame|browserContext)\.\w+/)?.[0] : null;
     return failed('No se pudo completar la tarea prevista sin red. Revisa el ejemplo y el cambio de estado.' + ' (' + phase + (action ? ', ' + action : '') + ')');
   } finally { await browser.close(); }
 }
