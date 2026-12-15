@@ -521,10 +521,11 @@ export async function checkPrototype(prototype: Record<string, unknown>, dataDir
     phase = 'página';
     const page = await context.newPage();
     page.on('pageerror', () => { blocked = true; });
+    // Supply the document on the first navigation. Assigning srcdoc via evaluate after the
+    // initial frame has loaded races its replacement under Chromium process isolation.
     phase = 'marco';
-    await page.setContent('<iframe sandbox="allow-scripts" width="370" height="800"></iframe>');
-    phase = 'contenido';
-    await page.locator('iframe').evaluate((node, source) => { (node as { srcdoc: string }).srcdoc = source; }, html);
+    const srcdoc = html.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    await page.setContent(`<iframe sandbox="allow-scripts" width="370" height="800" srcdoc="${srcdoc}"></iframe>`);
     const frame = page.frameLocator('iframe');
     const state = frame.locator('[data-assay-state]');
     const example = frame.locator('[data-assay-example]');
