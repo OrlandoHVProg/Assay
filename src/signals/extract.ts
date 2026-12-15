@@ -54,7 +54,7 @@ Devuelve un elemento por cada itemId recibido, con el mismo itemId y estos campo
 - quote: copia LITERAL y contigua del texto del ítem, de entre 20 y 300 caracteres, la que mejor muestre el problema: en una petición, la frase donde lo pide; en un apaño, la frase donde lo cuenta. Sin corregir erratas, sin traducir, sin elipsis y sin unir trozos separados. Si no hay un fragmento literal que lo muestre, relevant es false y quote es "".
 - problem: expresa en español qué intenta hacer la persona, qué paso falla y bajo qué condición, solo si constan. Para varios problemas elige uno respaldado por la cita. Conserva negaciones y excepciones. El título da contexto, pero ni el título ni los botones de la página sustituyen a las palabras de la persona.
 - who: quién lo sufre según el texto; "desconocido" si no consta.
-- currentTool: herramienta o método que usa hoy, incluido aquello con lo que ha montado su apaño; "" si no consta.
+- currentTool: herramienta o método que usa hoy, incluido aquello con lo que ha montado su apaño. Copia una mención literal breve del texto o título de ese mismo itemId, sin traducir. Si no consta, usa "".
 - failureMode: qué impide terminar ese paso o qué consecuencia tiene, en español. Si no consta, "".
 - workaround: apaño que describe; "" si no consta.
 - frequency: daily, weekly, monthly u occasional solo si el texto lo indica; si no, unknown.
@@ -149,6 +149,16 @@ function record(value: unknown): value is Record<string, unknown> {
 function field(value: unknown, maximum: number): string {
   if (typeof value !== 'string') return '';
   return value.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maximum).trim();
+}
+
+// A valid quote does not establish that the tool named by the model belongs
+// to this item. Never borrow the attribution from another item in the batch.
+function mentionedTool(value: unknown, item: RawItem): string {
+  const name = field(value, 161);
+  if (!name || name.length > 160 || !/[\p{L}\p{N}]/u.test(name)) return '';
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const mention = new RegExp('(?<![\\p{L}\\p{M}\\p{N}])' + escaped + '(?![\\p{L}\\p{M}\\p{N}])', 'iu');
+  return field(item.text, 100_000).match(mention)?.[0] ?? field(item.title, 300).match(mention)?.[0] ?? '';
 }
 
 function parseAnswer(text: unknown): Record<string, unknown>[] | null {
@@ -267,7 +277,7 @@ export async function extractSignals(client: SignalClient, niche: Niche, items: 
       const intensity = Number.isInteger(entry.intensity) && (entry.intensity as number) >= 1 && (entry.intensity as number) <= 5
         ? entry.intensity as SignalDraft['intensity'] : 1;
       result.signals.push({
-        itemId: item.id, kind: kind as SignalKind, problem, who: field(entry.who, 160), currentTool: field(entry.currentTool, 160),
+        itemId: item.id, kind: kind as SignalKind, problem, who: field(entry.who, 160), currentTool: mentionedTool(entry.currentTool, item),
         failureMode: field(entry.failureMode, 300), workaround: field(entry.workaround, 300),
         frequency: SIGNAL_FREQUENCIES.includes(entry.frequency as SignalFrequency) ? entry.frequency as SignalFrequency : 'unknown',
         intensity, quote, verification: item.source === 'web_scout' ? 'cited' : 'verbatim',

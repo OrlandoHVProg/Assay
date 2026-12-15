@@ -2113,7 +2113,7 @@ export default {
   "criterio para abandonar": "stop criterion",
   "criterios para abandonar": "stop criteria",
   "de": "of",
-  "de 3. Puedes vincular una fuente o registrar qué falta.": "3. You can link a source or record what is missing.",
+  "de 3. Puedes vincular una fuente o registrar qué falta.": "of 3. You can link a source or record what is missing.",
   "de 5": "of 5",
   "de 5 fichas dentro del objetivo": "of 5 opportunities within the target",
   "de búsqueda": "search",

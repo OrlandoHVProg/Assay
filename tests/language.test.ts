@@ -65,6 +65,11 @@ test('English catalog covers literal UI keys and contains only plain text',()=>{
   }
 });
 
+test('English interview eligibility shows the number of sources out of three', () => {
+  const suffix = catalog['de 3. Puedes vincular una fuente o registrar qué falta.'];
+  assert.match('2 ' + suffix, /^2 of 3\. /);
+});
+
 test('English access concerns are flagged for review while literal values stay stable',()=>{
   const text=systemForLanguage('«Acceso por comprobar» o "desconocido" si no consta. Valor: "unmet_need".','en');
   assert.match(text,/«Access not verified» o "unknown"/);
