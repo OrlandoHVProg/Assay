@@ -525,7 +525,7 @@ export async function checkPrototype(prototype: Record<string, unknown>, dataDir
     // initial frame has loaded races its replacement under Chromium process isolation.
     phase = 'marco';
     const srcdoc = html.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-    await page.setContent(`<iframe sandbox="allow-scripts" width="370" height="800" srcdoc="${srcdoc}"></iframe>`);
+    await page.setContent(`<iframe sandbox="allow-scripts" width="370" height="800" srcdoc="${srcdoc}"></iframe>`, { waitUntil: 'domcontentloaded' });
     const frame = page.frameLocator('iframe');
     const state = frame.locator('[data-assay-state]');
     const example = frame.locator('[data-assay-example]');
@@ -546,6 +546,8 @@ export async function checkPrototype(prototype: Record<string, unknown>, dataDir
       return failed('El resultado no coincide o hubo un error al ejecutar la tarea sin red.');
     return { outcome: 'passed' as const, note: 'El botón cambió el estado visible al resultado esperado en Chromium a 390 px.' };
   } catch (error) {
+    if (process.env.ASSAY_FIXTURE_TRACE === '1' && process.env.GITHUB_ACTIONS === 'true' && error instanceof Error)
+      console.error(error.message.split('\n')[0].slice(0,160));
     // Surface the failed browser step without printing user material or generated HTML.
     const action = error instanceof Error ? error.message.match(/^(locator\.\w+|page\.\w+|browser\.\w+|frame\.\w+|browserContext\.\w+)/)?.[0] : null;
     return failed('No se pudo completar la tarea prevista sin red. Revisa el ejemplo y el cambio de estado.' + ' (' + phase + (action ? ', ' + action : '') + ')');

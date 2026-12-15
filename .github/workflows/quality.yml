@@ -31,3 +31,6 @@ jobs:
       - if: runner.os != 'Linux'
         run: npx playwright install chromium
       - run: npm run test:browser
+        env:
+          ASSAY_FIXTURE_TRACE: '1'
+          DEBUG: ${{ runner.os == 'Linux' && 'pw:browser' || '' }}
