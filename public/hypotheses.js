@@ -148,7 +148,7 @@ function hypothesisRow(h, quotes, { busy, canResearch, reason, confirmId, confir
   const stale = h.stale || selected.length !== ids.length;
   const status = [h.archived ? trUI('Archivada') : h.active ? trUI('Informe en uso') : h.inUse ? trUI('Informe anterior en uso') : '', verdict(h.report),
     stale ? trUI('Citas modificadas') : ''].filter(Boolean).join(' · ');
-  const note = h.report && !h.active && !h.canActivate ? h.activationReason || h.report.citationDiagnostics?.reason : '';
+  const note = h.report && !h.active && !h.canActivate ? trUI(h.activationReason) || h.report.citationDiagnostics?.reason : '';
   const button = (action, label, style = 'text-button', disabled = false, modal = false) =>
     `<button type="button" class="${style}" data-hypothesis-${action}="${esc(h.id)}" data-focus-key="hypothesis-${action}:${esc(h.id)}"${modal ? ' aria-haspopup="dialog"' : ''}${locked(busy || disabled)}>${label}</button>`;
   const draft = [[trUI('Alternativa actual'), h.alternative], [trUI('Limitación por comprobar'), h.limitation], [trUI('Pregunta'), h.question], [trUI('Solución propuesta'), h.solution], [trUI('Prueba propuesta'), h.test]]
@@ -169,7 +169,7 @@ function hypothesisRow(h, quotes, { busy, canResearch, reason, confirmId, confir
     ${activation ? button('activate', trUI('Usar este informe'), 'button small', false, true) : ''}
     ${button('research', h.report ? trUI('Repetir investigación') : trUI('Investigar esta tarea'), h.report ? 'text-button' : 'button small', blocked)}
     ${!blocked && !h.report ? `<p class="source-note">${trUI("Claude estima la reserva con la tarea, la pregunta y las citas. Confirmas el gasto después.")}</p>` : ''}
-    ${blocked && (h.reason || reason) ? `<p class="source-note">${esc(text(h.reason || reason))}</p>` : ''}`;
+    ${blocked && (h.reason || reason) ? `<p class="source-note">${esc(text(trUI(h.reason) || reason))}</p>` : ''}`;
   return `<article class="hypothesis-entry" data-hypothesis-id="${esc(h.id)}">
     <h4>${esc(text(h.task, 160))}</h4>
     <p class="source-note">${esc(status)}</p>

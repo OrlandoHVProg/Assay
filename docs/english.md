@@ -1,23 +1,61 @@
-# Assay
+# Assay user guide
 
-Assay is a self-hosted research tool for exploring product ideas. Group complaints from public sources, inspect the original quotes, compare alternatives and test a business case. The user interface is in Spanish.
+[Español](guia.md) · [Home](../README.en.md) · [Worked example](first-case.md)
 
-## Local demo
+## Language
 
-Install Git and Node.js 24.11 or later in the Node 24 series. On Windows, macOS or Linux, run
+Choose **English** or **Español** in the header. Each browser remembers its preference. Links with `?lang=en` or `?lang=es` also select a language. Switching reloads the current view, so save drafts first.
 
-```sh
-git clone https://github.com/OrlandoHVProg/Assay.git
-cd Assay
-npm run demo
-```
+Set `ASSAY_LANGUAGE=en` or `ASSAY_LANGUAGE=es` in `.env` and restart to choose an installation default. This sets the initial interface language and the language requested for scheduled reports. On a fresh database the English option includes English sample niches and queries. Manual jobs request output in the current panel language. A model may still respond in a different language.
 
-Open the [sample case](http://127.0.0.1:4318/#opportunities/case/demo-turnos/idea). Under **Idea → Viabilidad comercial**, compare three monthly scenarios. Data is fictional and temporary. No keys or paid calls are required.
+Each niche has its own search language. Changing the interface leaves existing queries, quotes, history, reports and notes in their original language.
 
-## Self-hosting
+## Sources and evidence
 
-Start with `npm start` or `docker compose up -d --build` and open [the local panel](http://127.0.0.1:4317). New installations have a zero budget. Keep this single-user application on loopback. Node saves state in `data/` and Compose uses a named volume. Stop the process before backing up the whole directory and keep it private.
+Start with a small number of niches. Sources include App Store reviews, Hacker News, Stack Exchange, public GitHub issues, supported Discourse feeds, optional Reddit, web search and your own submissions. Check each service’s access, attribution, retention and reuse rules. The software license does not include third-party content.
 
-Use **Configuración** for Anthropic and spending limits. Copy [.env.example](../.env.example) to `.env` to select `openai`, `gemini` or `ollama`. These providers handle text analysis. Native web citations require Anthropic, with explicit opt-in via `ASSAY_WEB_PROVIDER=anthropic` and a separate key when using an alternative provider. An installation using local Ollama alone can process text without a paid cycle. Online sources still access the network. The optional sandboxed prototype check requires Playwright on the host.
+Assay retains quotes, filters duplicates and groups signals by problem. Multiple mentions by one person do not constitute independent evidence. Classification distinguishes needs a third party could address from problems only the owner can fix. Regular classification focuses on pending problems. Use a broader review when evidence or rules have changed.
 
-See the [Spanish guide](guia.md) for workflow, privacy, costs and backups. Assay is available under [AGPL-3.0-only](../LICENSE). [Managed hosting](https://assay.whisperdev.es/en) is coming soon.
+A decisive citation lets you compare a specific task with an existing product. A URL written by a model does not itself qualify. Provisional reports indicate what is missing. **Record manual test** saves what happened when you tried the task, including the conditions and result. See the [requirements for Generate idea](first-case.md#when-generate-idea-becomes-available). **Idea** lets you explore hypotheses for free. Keep simulated objections separate from real interviews.
+
+## Business viability
+
+Evaluate the whole opportunity or a single task in **Idea**. Rate each factor from 0 to 5. Higher is more favorable. Supply reasoning, evidence and confidence. The initial weights are 20 for severity, 20 for willingness to pay, 15 for advantage, 15 for distribution, 15 for profitability, 10 for solo feasibility and 5 for risk control. Set a weight to zero to exclude it.
+
+The score out of 100 is the weighted mean of known scores multiplied by 20. Coverage is the share of total weight you assessed. Confidence is the sum of each assessed weight multiplied by 1, 2 or 3, divided by total weight. The threshold is 1.5 for medium and 2.5 for high. An empty assessment has no score. Reasons and scenarios stay in your local opportunity and are excluded from model prompts.
+
+Each monthly scenario subtracts subscription fees, AI per customer, fixed infrastructure and acquisition cost per new customer from revenue. Include new customers in the total. Break-even holds monthly acquisitions and fixed costs constant. A non-positive contribution per customer displays a warning. Figures exclude taxes and your own time.
+
+[TrustMRR](https://trustmrr.com/) is an external link without tracking parameters or a referrer. Assay does not call its API, import its data or scrape the site. Review [its terms](https://trustmrr.com/terms) before any reuse. Only use information you have permission to use.
+
+## Providers and costs
+
+Panel credentials live in `data/settings.json`. Environment variables let you keep credentials outside that file. A saved Anthropic key takes precedence. Other providers read their own environment variables. Restart after changing provider and check the connection before starting a search. The panel model picker is for Anthropic.
+
+- **Claude** supports native web research with citations. A report can require additional calls. Check the first reservation and the individual charges in Usage.
+- **OpenAI and Gemini** receive the text required for analysis. Assay estimates costs from prompt size and output limits, then values reported usage at standard rates without cache discounts. Check [OpenAI](https://developers.openai.com/api/docs/models/gpt-4.1-mini) and [Gemini](https://ai.google.dev/gemini-api/docs/pricing) for current rates.
+- **Ollama** uses `http://127.0.0.1:11434/api/chat`. Install a model that supports JSON output and set `ASSAY_OLLAMA_MODEL` to its exact name. Run Ollama on the Node host. Disable Ollama cloud features to keep inference local. The standard Docker container cannot use the host’s loopback. Fetching signals still needs a connection.
+- For paid APIs, allocate a cycle budget for research, simulation and prototypes. Daily and weekly searches are optional. Pilot mode limits simulation and blocks research. Uncertain charges keep a reservation pending reconciliation. Check the actual charge before retrying.
+- With another primary provider, enabling Anthropic web research sends the query and relevant quotes to Anthropic. Without it, you can analyze text and evaluate hypotheses but cannot start new research with native web verification.
+
+## Local operation
+
+This is a single-user application without authentication. Keep the port private and the data directory accessible only to your system account. Compose publishes the loopback port and uses a persistent volume. Avoid `docker compose down -v` because it removes the volume. The minimal image excludes Chromium and OpenCLI.
+
+For the optional prototype check, use Node, install development dependencies and download Chromium as described in the [README](../README.en.md#development). If Linux restricts the browser, point `ASSAY_CHROME` at an installed Chrome executable that supports sandboxing. The check tests a button with networking disabled. Validate the task separately with a person. On macOS, `npm run background:install` and `npm run background:uninstall` manage startup for your account.
+
+Before an update, `npm run backup -- before-update` makes a consistent SQLite copy and keeps the five most recent copies. If you selected a custom directory, also export `ASSAY_DATA_DIR` for the backup command. For a full backup stop the service and copy the data directory, including prototypes and settings, to protected private storage. Save `.env` separately. To restore, stop the service, restore the complete directory and verify startup. Never start two writers against the same data.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Port already in use | The demo uses 4318. Persistent installations use 4317. Set `PORT` in `.env` to use a different Node port. |
+| No opportunities | Review priority, independent sources, stage and filters. Check whether entries were downloaded and analysis completed. |
+| Generate idea is unavailable | [Check eligibility](first-case.md#when-generate-idea-becomes-available). AI requests are disabled in demo mode. |
+| Unconfirmed charge | Review the request in Usage and match it with your provider before trying again. |
+| Updating | Back up data, stop the process and run `git pull --ff-only` in a clean checkout. Start Node or rebuild with `docker compose up -d --build`. Check opportunities and schedules. |
+
+## Architecture
+
+Node runs TypeScript directly. `src/server.ts` coordinates HTTP, simulation and jobs. `src/signals/` fetches, groups and classifies. `src/claude.ts` and `src/providers.ts` connect providers. `src/budget.ts` records reservations and charges. Research, ideas and lab tests live in `src/research.ts`, `src/idea.ts` and `src/lab.ts`. The browser modules live in `public/`. The server and browser share the calculations in `public/economics.js`. The server validates the values and the opportunity version before saving.

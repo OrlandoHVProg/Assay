@@ -1,5 +1,15 @@
 # Guía de Assay
 
+[English](english.md) · [Inicio](../README.md) · [Caso práctico](primer-caso.md)
+
+## Idioma
+
+Pulsa **English** o **Español** en la cabecera. La preferencia queda en ese navegador. Los enlaces con `?lang=es` o `?lang=en` también seleccionan el idioma. Al cambiarlo se recarga la sección actual. Guarda los borradores antes de cambiar.
+
+Para cambiar el idioma de la instalación, configura `ASSAY_LANGUAGE=es` o `ASSAY_LANGUAGE=en` en `.env` y reinicia. Determina el idioma inicial del panel y el que se pide a los modelos para informes programados. Al crear una base vacía, la opción inglesa incluye ejemplos y búsquedas en inglés. Los trabajos manuales piden respuestas en el idioma del panel. Un modelo puede responder en otro idioma.
+
+El idioma de búsqueda se elige por nicho. Cambiar el idioma de la interfaz conserva las consultas, las citas, el historial, los informes y las notas en su idioma original.
+
 ## Del problema a la prueba
 
 Selecciona unos pocos nichos y fuentes al empezar. Las opciones incluyen reseñas de App Store, Hacker News, Stack Exchange, incidencias de GitHub, foros Discourse compatibles, Reddit opcional, búsqueda web y aportes manuales. Las consultas automáticas están sujetas a las condiciones de cada servicio. Respeta las restricciones de acceso, atribución, conservación y reutilización de cada origen. La licencia del código no incluye los datos que descargues.
@@ -35,6 +45,16 @@ La aplicación no incluye autenticación multiusuario. Usa un perfil privado del
 Para revisar automáticamente un prototipo usa la instalación de Node, instala las dependencias de desarrollo y descarga Chromium como indica el README. Si Linux restringe el navegador, configura `ASSAY_CHROME` con la ruta absoluta de un Chrome instalado que admita ejecución aislada. El recorrido comprueba un botón con la red desactivada. No sustituye una prueba con usuarios. En macOS, `npm run background:install` y `npm run background:uninstall` gestionan el arranque en tu sesión.
 
 Antes de actualizar, `npm run backup -- antes-de-actualizar` crea una copia consistente de SQLite y conserva las cinco últimas. Si elegiste otro directorio, exporta también `ASSAY_DATA_DIR` al ejecutar el comando. Para una copia completa detén el proceso y guarda el directorio de datos, prototipos y configuración en almacenamiento privado protegido. Conserva `.env` por separado. Para restaurar, con el proceso detenido, repón la carpeta completa y verifica el arranque. No ejecutes dos instancias sobre los mismos datos.
+
+## Problemas frecuentes
+
+| Síntoma | Qué revisar |
+| --- | --- |
+| El puerto está ocupado | La demo usa 4318. La instalación permanente usa 4317. Para ejecutar Node en otro puerto, configura `PORT` en `.env`. |
+| No aparece una oportunidad | Comprueba prioridad, independencia de orígenes, fase y filtros. Verifica que la búsqueda descargó entradas y que terminó el análisis. |
+| No puedo generar una idea | [Revisa las condiciones](primer-caso.md#cuándo-se-activa-generar-idea). La demo funciona sin IA. |
+| Queda un cargo sin confirmar | Revisa la petición en Consumo y contrástala con el proveedor antes de repetirla. |
+| Quiero actualizar | Guarda tus datos, detén el proceso y ejecuta `git pull --ff-only` en una copia limpia. Arranca Node o reconstruye el contenedor con `docker compose up -d --build`. Comprueba las fichas y los horarios. |
 
 ## Arquitectura
 

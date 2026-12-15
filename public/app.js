@@ -295,11 +295,11 @@ function renderBanner() {
   banner.innerHTML=`<span>${trUI("Empieza por elegir un nicho. Para analizar señales, configura la IA y asigna un presupuesto.")}</span><button class="text-button" data-action="settings">${trUI("Configurar")}</button>`;
  } else if (world.status === 'budget_paused') {
   banner.hidden = false;
-  banner.innerHTML = `<span>${icon('info')} ${esc(world.pauseReason || trUI('Simulación pausada por límite de consumo.'))}</span><button class="text-button" data-action="settings" data-settings-focus="budget">${trUI("Revisar presupuesto")} ${icon('arrow-right')}</button>`;
+  banner.innerHTML = `<span>${icon('info')} ${esc(trUI(world.pauseReason) || trUI('Simulación pausada por límite de consumo.'))}</span><button class="text-button" data-action="settings" data-settings-focus="budget">${trUI("Revisar presupuesto")} ${icon('arrow-right')}</button>`;
  } else if (barrio && world.mode === 'claude' && !isCycleValid()) {
   banner.hidden = false; banner.innerHTML = `<span>${trUI("La simulación con Claude requiere un ciclo de facturación vigente.")}</span><button class="text-button" data-action="settings" data-settings-focus="budget">${trUI("Configurar ciclo")}</button>`;
  } else if(barrio&&world.status==='paused'&&world.pauseReason&&world.pauseReason!=='Pausa del observador'){
-  banner.hidden=false;banner.innerHTML=`<span>${icon('info')} ${esc(world.pauseReason)}</span>`;
+  banner.hidden=false;banner.innerHTML=`<span>${icon('info')} ${esc(trUI(world.pauseReason))}</span>`;
  } else {banner.hidden = true;}
 }
 
@@ -1183,9 +1183,9 @@ function renderOpportunityActions(o,state,{review=false}={}){
  const research=o.research,hasIdea=Boolean(o.idea)&&!o.ideaStale,hasLab=Boolean(o.lab)&&!o.labStale,real=isRealSignal(o);
  const webIssue=ready&&snapshot.connection.webReady===false?trUI('Para investigar con citas, habilita Anthropic en .env.'):'';
  const can={research:ready&&!webIssue&&eligibility.canInvestigate===true,idea:ready&&eligibility.canIdea===true,lab:ready&&eligibility.canLab===true,neighborhood:ready&&eligibility.canAskNeighborhood===true,prototype:ready&&eligibility.canPrototype===true};
- const reasons={research:webIssue||eligibility.researchBlockedReason,idea:eligibility.ideaBlockedReason,lab:eligibility.labBlockedReason,prototype:eligibility.prototypeBlockedReason,
+ const reasons={research:webIssue||trUI(eligibility.researchBlockedReason),idea:trUI(eligibility.ideaBlockedReason),lab:trUI(eligibility.labBlockedReason),prototype:trUI(eligibility.prototypeBlockedReason),
   // A process from before this step answers nothing about it: asking would fail, so the button waits for a restart and says so.
-  neighborhood:eligibility.canAskNeighborhood===undefined?trUI('Reinicia Assay para preguntar al barrio: el proceso en marcha es anterior a este paso.'):eligibility.neighborhoodBlockedReason};
+  neighborhood:eligibility.canAskNeighborhood===undefined?trUI('Reinicia Assay para preguntar al barrio: el proceso en marcha es anterior a este paso.'):trUI(eligibility.neighborhoodBlockedReason)};
  // One primary action: the next stage this card can take.
  const interview=o.interviewReview,canInterview=real&&open&&eligibility.canReviewInterviews===true;
  const decide=canInterview&&(!interview||interview.stale||(interview.ready&&o.approved===false));
@@ -1511,8 +1511,8 @@ function reviewInvestigate(id=reviewCurrent()?.id,fromTrigger=false,hypothesisId
  const o=readOpportunity(id);if(!o||o.summaryOnly)return;
  const state=opportunityState(o),claude=claudeStatus();
  const task=hypothesisId&&array(o.hypotheses).find(item=>item.id===hypothesisId);
- if(hypothesisId&&!task?.canResearch){toast(task?.reason||trUI('Revisa las citas seleccionadas.'),true);return;}
- const why=!state.open?trUI('La oportunidad está descartada.'):claude.state!=='ok'?(claude.reason||claude.label):state.locked?trUI('Hay un encargo en curso.'):!task&&o.eligibility?.canInvestigate!==true?(o.eligibility?.researchBlockedReason||trUI('Esta oportunidad no se puede investigar.')):'';
+ if(hypothesisId&&!task?.canResearch){toast(trUI(task?.reason)||trUI('Revisa las citas seleccionadas.'),true);return;}
+ const why=!state.open?trUI('La oportunidad está descartada.'):claude.state!=='ok'?(claude.reason||claude.label):state.locked?trUI('Hay un encargo en curso.'):!task&&o.eligibility?.canInvestigate!==true?(trUI(o.eligibility?.researchBlockedReason)||trUI('Esta oportunidad no se puede investigar.')):'';
  if(why){toast(why,true);return;}
  if(reviewConfirm===o.id){reviewCancel();return;}
  const active=document.activeElement,card=$('.mesa-case',$('#view-content'));
@@ -2179,7 +2179,7 @@ function openInterviewDecision(id){
  $('#interview-evidence').hidden=!canApprove;
  $('#interview-choices').innerHTML=renderTaskChoices(quotes,chosen);
  countTaskOrigins(chosen);
- $('#interview-context').textContent=canApprove?(o.research?.focus?.task??o.title):o.eligibility?.interviewReviewBlockedReason||trUI('Necesitas una investigación vigente.');
+ $('#interview-context').textContent=canApprove?(o.research?.focus?.task??o.title):trUI(o.eligibility?.interviewReviewBlockedReason)||trUI('Necesitas una investigación vigente.');
  $('#interview-note').value=o.interviewReview?.note||'';
  $('#interview-error').hidden=true;
  $('#interview-yes').hidden=!canApprove;

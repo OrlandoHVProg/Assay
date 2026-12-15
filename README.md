@@ -1,14 +1,22 @@
-# Assay
+# Assay · Investiga un problema antes de construir una app
 
-Encuentra problemas reales en reseñas y foros, comprueba qué alternativas existen y decide si merece la pena probar una idea. Assay se ejecuta en tu equipo y conserva las citas junto a cada oportunidad.
+<p align="center">
+  <img src="docs/media/assay-banner.webp" alt="Assay de WhisperDev. Una exploradora observa una constelación de conversaciones." width="100%">
+</p>
 
-[English](docs/english.md) · [Guía de uso](docs/guia.md) · [Alojamiento gestionado, próximamente](https://assay.whisperdev.es/)
+**[English](README.en.md) · [Probar sin claves](#prueba-sin-claves) · [Instalar](#instalación) · [Guía de uso](docs/guia.md) · [Ejemplo interactivo](https://whisperdev.es/#assay)**
 
-![Ejemplo de una oportunidad ficticia en la demo de Assay](docs/demo.png)
+Assay es una aplicación de código abierto de [WhisperDev](https://whisperdev.es/) para decidir qué idea merece una prueba con usuarios. Agrupa quejas de reseñas y foros, conserva las citas originales y te ayuda a comparar lo que ya existe. Funciona en tu equipo, en **español e inglés**.
+
+> «Cada viernes pierdo una hora llamando para confirmar los cambios de turno.»
+
+¿Hace falta otra app de horarios? Quizá baste con enviar un enlace de confirmación. En la demo puedes leer tres testimonios ficticios, proponer una prueba y calcular si vender esa solución a restaurantes cubriría los gastos.
+
+![Señales de tres personas sobre el mismo problema. El panel conserva la cita, la frecuencia y el apaño actual.](docs/media/signals-es.webp)
 
 ## Prueba sin claves
 
-Necesitas Git y Node.js 24.11 o posterior de la rama 24. En Windows, macOS y Linux puedes ejecutar las mismas órdenes.
+Necesitas Git y Node.js 24.11 o posterior de la rama 24. En macOS, Linux o Windows, ejecuta desde una terminal.
 
 ```sh
 git clone https://github.com/OrlandoHVProg/Assay.git
@@ -16,32 +24,79 @@ cd Assay
 npm run demo
 ```
 
-Abre [el ejemplo de cambios de turno](http://127.0.0.1:4318/#opportunities/case/demo-turnos/idea). En **Idea → Viabilidad comercial**, cambia el número de clientes, ajusta las notas o registra una hipótesis. Los ejemplos son ficticios. El proceso de demo no carga tu archivo de configuración ni utiliza proveedores. Al salir con Ctrl+C borra sus datos temporales.
+Abre [el caso de los turnos](http://127.0.0.1:4318/?lang=es#opportunities/case/demo-turnos/idea). La demo arranca sin instalar paquetes, usa una base temporal y funciona sin proveedores de IA. Los enlaces de las citas son ficticios. Al detenerla con Ctrl+C se borran los cambios de la demo.
 
-## Instala tu propia instancia
+1. Abre **Señal**. Comprueba qué paso falla y cómo lo resuelve hoy cada persona.
+2. En **Idea → Explorar hipótesis**, elige una cita y escribe una prueba que podría hacerte abandonar la propuesta. Puedes guardarla sin gastar.
+3. En **Viabilidad comercial → Revisar evaluación**, baja de 40 a 4 clientes en el escenario central. El resultado pasa de **345,60 USD** a **−37,44 USD** al mes.
+4. Pulsa **English** en la cabecera para cambiar el idioma de la interfaz. Para probar también el caso ficticio en inglés, detén la demo y ejecuta `npm run demo -- --en`.
 
-Desde la carpeta del proyecto, elige una opción.
+<details>
+  <summary>Ver la ficha en escritorio y móvil</summary>
+  <p><img src="docs/media/opportunity-es.webp" alt="Tarea, hipótesis y evaluación del negocio en la ficha de oportunidad" width="100%"></p>
+  <p><img src="docs/media/mobile-es.webp" alt="La misma ficha en un teléfono" width="320"></p>
+</details>
 
-| Opción | Orden | Almacenamiento |
-|---|---|---|
+## De una queja a una decisión
+
+| Pregunta | Dónde comprobarla |
+| --- | --- |
+| ¿A quién le pasa y con qué frecuencia? | **Señales** conserva la cita, el enlace, el contexto y la solución actual. Las repeticiones de un mismo origen no suman evidencia independiente. |
+| ¿Lo puede resolver alguien ajeno a la plataforma? | **Clasificar y unir** separa necesidades abordables de fallos que dependen del propietario. La revisión habitual toma pendientes y protege tus correcciones. |
+| ¿Una herramienta existente ya lo hace? | **Investigación** compara la tarea con alternativas y muestra qué citas respaldan cada conclusión. Una búsqueda sin citas suficientes queda provisional. |
+| ¿Qué puedo probar hoy? | **Idea** permite explorar hipótesis, registrar lo ocurrido al usar otra herramienta y comparar un cambio de proceso, una herramienta pequeña y un producto independiente. |
+| ¿Pagaría alguien por ello? | **Viabilidad comercial** combina siete criterios, evidencia y tres escenarios. Las entrevistas sirven para contrastar supuestos de compra. |
+| ¿Qué podría fallar al usarlo? | **Laboratorio** ensaya objeciones ficticias. **Prototipo** distingue el recorrido técnico sin red de una prueba con una persona. |
+
+[Recorrido con el caso de turnos](docs/primer-caso.md) · [Cómo desbloquear Generar idea](docs/primer-caso.md#cuándo-se-activa-generar-idea) · [Fuentes y límites](docs/guia.md#del-problema-a-la-prueba)
+
+## ¿Cuánto quedaría después de gastos?
+
+En la demo, 40 restaurantes pagan 12 USD cada uno. De los 480 USD mensuales se descuentan 14,40 de comisión, 40 de IA, 20 de infraestructura y 60 de captación. El punto de equilibrio son **8 clientes** si conservas las cuatro altas mensuales del ejemplo. Las cifras son supuestos antes de impuestos y de tu sueldo.
+
+<p align="center">
+  <img src="docs/media/forecast-es.webp" alt="Tres escenarios con precios, clientes, costes de IA, comisiones y captación" width="700">
+</p>
+
+Una puntuación de 73/100 con un 30 % de cobertura deja un 70 % del peso sin evaluar. Abre cada criterio y comprueba su evidencia antes de tomar una decisión. [Cálculo, confianza y datos externos](docs/guia.md#viabilidad-comercial).
+
+## Instalación
+
+La instalación permanente es para una persona. Arranca sin presupuesto y sin búsquedas programadas. Mantén el puerto en la interfaz local. La demo y la instalación permanente tienen bases separadas.
+
+| Desde la carpeta `Assay` | Orden | Datos |
+| --- | --- | --- |
 | Node.js 24 | `npm start` | `data/` o `ASSAY_DATA_DIR` |
-| Docker Compose 2.24 o superior | `docker compose up -d --build` | Volumen `assay-data` |
+| Docker Compose 2.24 o posterior | `docker compose up -d --build` | Volumen `assay-data` |
 
-El [panel](http://127.0.0.1:4317) es para una persona. Déjalo en la interfaz local. La instalación nueva arranca sin presupuesto y con las búsquedas programadas desactivadas. No necesita instalar paquetes para abrir la aplicación.
+Abre [Assay en tu equipo](http://127.0.0.1:4317/). Para elegir proveedor, copia [.env.example](.env.example) en `.env` y configura solo las variables necesarias antes de arrancar. **Nunca subas el archivo ni tus datos a GitHub.** La imagen mínima de Docker sirve el panel sin Chromium ni OpenCLI.
 
-1. En **Nichos**, edita o crea un ámbito y comprueba qué consultas usará cada fuente.
-2. En **Configuración**, elige las credenciales y los límites. Puedes usar Claude desde el panel. Para otros proveedores copia [.env.example](.env.example) en `.env`, configura solo los valores que utilices y reinicia. Nunca compartas ese archivo.
-3. En **Señales**, prueba una búsqueda acotada o añade material propio. Revisa las citas antes de investigar.
-4. En **Oportunidades**, acota una tarea, registra pruebas, compara alternativas y evalúa las cuentas. La idea, el laboratorio y el prototipo tienen requisitos independientes.
+### Primer proyecto
 
-| Proveedor principal | Configuración | Alcance |
-|---|---|---|
-| Anthropic | `ANTHROPIC_API_KEY` o panel | Análisis y búsqueda web con citas |
-| OpenAI | `ASSAY_PROVIDER=openai` y `OPENAI_API_KEY` | GPT-4.1 mini para tareas de texto |
-| Gemini | `ASSAY_PROVIDER=gemini` y `GEMINI_API_KEY` | Gemini 3.1 Flash-Lite para tareas de texto |
-| Ollama | `ASSAY_PROVIDER=ollama` y `ASSAY_OLLAMA_MODEL` | Modelo instalado localmente, sin coste de API |
+1. En **Nichos**, edita un ejemplo o crea uno. Elige idioma, país y consultas por fuente.
+2. En **Configuración**, prepara tu proveedor y, si usas una API de pago, asigna límites por ciclo.
+3. En **Señales**, empieza con material propio o una búsqueda con tope. Revisa las citas antes de investigar. Puedes usar App Store, Hacker News, Stack Exchange y, bajo configuración, GitHub Issues, Discourse, Reddit o exploración web.
+4. En **Oportunidades**, acota una tarea. Guarda el resultado de una prueba y decide si merece entrevistas. Comprueba las reservas y los cargos en **Consumo**.
 
-Con otro proveedor, la investigación con citas exige habilitar explícitamente `ASSAY_WEB_PROVIDER=anthropic` y aportar su clave. Estas consultas se envían a Anthropic y se cobran aparte. Usa `off` para desactivar la búsqueda web del modelo. Las fuentes externas y los modelos remotos requieren red y pueden tener costes y condiciones propias. La [guía](docs/guia.md) detalla estos límites, la comprobación opcional con Chromium, los criterios de negocio y las copias.
+### Modelos y datos
+
+| Si quieres… | Configuración |
+| --- | --- |
+| Usar Claude para análisis e investigación con citas | Clave de Anthropic en el panel o `ANTHROPIC_API_KEY` |
+| Analizar texto con GPT-4.1 mini | `ASSAY_PROVIDER=openai` y `OPENAI_API_KEY` |
+| Analizar texto con Gemini 3.1 Flash-Lite | `ASSAY_PROVIDER=gemini` y `GEMINI_API_KEY` |
+| Ejecutar un modelo local con Ollama | `ASSAY_PROVIDER=ollama` y `ASSAY_OLLAMA_MODEL` con el nombre instalado en el mismo equipo que Node |
+
+Con un proveedor principal distinto de Anthropic, la investigación web con citas requiere activar `ASSAY_WEB_PROVIDER=anthropic` y aportar su clave. Estas consultas se envían a Anthropic y se cobran aparte. Usa `off` para desactivar la búsqueda web del modelo. Los modelos remotos reciben contenido de la tarea. Descargar fuentes también requiere conexión.
+
+## Guías
+
+| Quiero… | Leer |
+| --- | --- |
+| Evaluar una propuesta de principio a fin | [Primer caso](docs/primer-caso.md) · [Puntuación comercial](docs/guia.md#viabilidad-comercial) |
+| Elegir idioma y controlar el gasto | [Idioma y consultas](docs/guia.md#idioma) · [Proveedores](docs/guia.md#proveedores-y-gastos) |
+| Actualizar, guardar mis datos y probar Chromium | [Operación local](docs/guia.md#operación-local) · [Resolución de problemas](docs/guia.md#problemas-frecuentes) |
+| Entender el código o aportar un cambio | [Arquitectura](docs/guia.md#arquitectura) · [Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) |
 
 ## Desarrollo
 
@@ -53,4 +108,10 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Las pruebas usan directorios temporales, datos sintéticos y respuestas simuladas. El proyecto se publica bajo [AGPL-3.0-only](LICENSE). Consulta [componentes de terceros](THIRD_PARTY_NOTICES.md), [contribuciones](CONTRIBUTING.md) y [seguridad](SECURITY.md).
+Las pruebas usan directorios temporales, datos sintéticos y respuestas simuladas. [Resultados de integración continua en macOS, Linux y Windows](https://github.com/OrlandoHVProg/Assay/actions/workflows/quality.yml).
+
+## WhisperDev y licencia
+
+[WhisperDev](https://whisperdev.es/#assay) desarrolla Assay. Puedes instalarlo hoy o consultar el avance de [Assay Cloud](https://assay.whisperdev.es/), el futuro servicio de pago con alojamiento, actualizaciones y copias gestionadas. La página de Cloud solo ofrece información.
+
+El código se distribuye bajo [AGPL-3.0-only](LICENSE). Los [componentes de terceros](THIRD_PARTY_NOTICES.md) conservan sus licencias. La licencia del código no incluye las reseñas, publicaciones ni otros datos de las fuentes.

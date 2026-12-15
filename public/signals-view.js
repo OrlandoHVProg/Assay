@@ -123,7 +123,7 @@ export function renderCoverageNote(opportunity) {
 export function stageBlock(opportunity) {
  if(!record(opportunity)||opportunity.status==='dismissed'||!record(opportunity.research))return '';
  const eligibility=record(opportunity.eligibility)?opportunity.eligibility:{};
- const reason=(can,why)=>eligibility[can]===true?'':text(eligibility[why],600);
+ const reason=(can,why)=>eligibility[can]===true?'':trUI(text(eligibility[why],600));
  if(!record(opportunity.idea))return reason('canIdea','ideaBlockedReason');
  return reason('canLab','labBlockedReason')||reason('canPrototype','prototypeBlockedReason');
 }
@@ -918,7 +918,7 @@ export function runPlan(data,{sources=DEFAULT_SOURCES,nicheIds=null,autoResearch
  const chosen=repeatDaily?requested:requested.filter(name=>!optionalField[name]||selected.some(niche=>array(niche[optionalField[name]]).length));
  let blockedReason=null;
  if(data.running)blockedReason=jobRunningReason(data);
- else if(!data.claude.available)blockedReason=data.claude.reason||trUI('Claude no está disponible. Revisa la configuración.');
+ else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('Claude no está disponible. Revisa la configuración.');
  else if(!data.niches.length)blockedReason=trUI('Crea un nicho antes de buscar señales.');
  else if(!enabled.length)blockedReason=trUI('Activa al menos un nicho.');
  else if(!selected.length)blockedReason=trUI('Elige al menos un nicho.');
@@ -1001,7 +1001,7 @@ export function mergePlan(data) {
  let blockedReason=null;
  if(data.running)blockedReason=jobRunningReason(data);
  else if(outdated)blockedReason=trUI('Reinicia Assay para unir problemas: el proceso en marcha es anterior a este paso.');
- else if(!data.claude.available)blockedReason=data.claude.reason||trUI('Claude no está disponible. Revisa la configuración.');
+ else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('Claude no está disponible. Revisa la configuración.');
  else if(!data.mergeCandidates)blockedReason=trUI('Nada que unir: hace falta un nicho con al menos dos problemas abordables.');
  return {count:outdated?null:data.mergeCandidates,blockedReason,outdated,body:{}};
 }
@@ -1029,7 +1029,7 @@ export function reclassifyPlan(data,{scope='pending',includeInactive=false,confi
  if(data.running)blockedReason=jobRunningReason(data);
  else if(data.rulesOutdated)blockedReason=trUI('Reinicia Assay para aplicar las reglas nuevas: el proceso en marcha es anterior a ellas.');
  else if(!plan)blockedReason=trUI('No se ha recibido un plan de clasificación válido. Actualiza Assay antes de continuar.');
- else if(!data.claude.available)blockedReason=data.claude.reason||trUI('Claude no está disponible. Revisa la configuración.');
+ else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('Claude no está disponible. Revisa la configuración.');
  else if(!valid||typeof includeInactive!=='boolean'||(!all&&(includeInactive||confirmAll)))blockedReason=trUI('Revisa el alcance elegido.');
  else if(!plan.all&&!plan.inactive)blockedReason=plan.manual?trUI('Nada que reclasificar: todos los problemas los clasificaste tú.'):trUI('Aún no hay problemas que reclasificar.');
  else if(!count)blockedReason=all?trUI('No hay problemas elegibles en los nichos activos.'):scope==='pending'?trUI('No hay clasificaciones pendientes.'):trUI('No hay clasificaciones desactualizadas.');
@@ -1818,7 +1818,7 @@ export function nicheSchedule(data,niche,field,now=Date.now()){
  if(source==='web_scout'&&data.weekly?.on&&data.weekly.niches.includes(niche.id))passes.push({name:trUI('semanal'),at:data.weekly.nextAt});
  if(!data.sources?.[source]?.available)return data.sources?.[source]?.reason||trUI('Fuente no disponible. Revisa la conexión.');
  if(!passes.length)return trUI('Sin programar. Disponible para búsquedas manuales.');
- if(!data.claude?.available||data.scheduleLimits?.blockedReason)return `${trUI("Programación detenida.")} `+(data.scheduleLimits?.blockedReason||data.claude?.reason||trUI('Claude no está disponible.'));
+ if(!data.claude?.available||data.scheduleLimits?.blockedReason)return `${trUI("Programación detenida.")} `+(data.scheduleLimits?.blockedReason||trUI(data.claude?.reason)||trUI('Claude no está disponible.'));
  const next=passes.sort((a,b)=>(a.at||0)-(b.at||0))[0];
  return `${trUI("Selección")} ${next.name}${next.at>now?` ${trUI("a partir del")} ${when(next.at,{time:true,now})}`:` ${trUI("en cuanto Assay esté libre")}`}${trUI(". Sujeta a rotación y presupuesto.")}`;
 }
