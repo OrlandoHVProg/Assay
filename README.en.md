@@ -1,7 +1,7 @@
 # Assay · Research a problem before building an app
 
 <p align="center">
-  <img src="docs/media/assay-banner.webp" alt="Assay by WhisperDev. An explorer studies a constellation of conversations." width="100%">
+  <img src="docs/media/assay-banner-en.webp" alt="Assay. Signals, Opportunities and Business viability screens from the shift swap example." width="100%">
 </p>
 
 **[Español](README.md) · [Try the demo](#try-the-demo) · [Install](#installation) · [User guide](docs/english.md) · [Interactive example](https://whisperdev.es/en#assay)**

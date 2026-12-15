@@ -1,7 +1,7 @@
 # Assay · Investiga un problema antes de construir una app
 
 <p align="center">
-  <img src="docs/media/assay-banner.webp" alt="Assay de WhisperDev. Una exploradora observa una constelación de conversaciones." width="100%">
+  <img src="docs/media/assay-banner-es.webp" alt="Assay. Vistas de Señales, Oportunidades y Viabilidad comercial con el ejemplo de los cambios de turno." width="100%">
 </p>
 
 **[English](README.en.md) · [Probar sin claves](#prueba-sin-claves) · [Instalar](#instalación) · [Guía de uso](docs/guia.md) · [Ejemplo interactivo](https://whisperdev.es/#assay)**
