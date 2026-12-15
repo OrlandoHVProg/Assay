@@ -1,70 +1,29 @@
-# Assay · Research a problem before building an app
+# Assay · Find unmet needs for your next app
 
 <p align="center">
   <img src="docs/media/assay-banner-en.webp" alt="Assay. Signals, Opportunities and Business viability screens from the shift swap example." width="100%">
 </p>
 
-**[Español](README.md) · [Try the demo](#try-the-demo) · [Install](#installation) · [User guide](docs/english.md) · [Interactive example](https://whisperdev.es/en#assay)**
+**[Español](README.md) · [Self-host Assay](#installation) · [Try the demo](#try-the-demo) · [User guide](docs/english.md) · [Interactive example](https://whisperdev.es/en#assay)**
 
-Assay is an open-source research app by [WhisperDev](https://whisperdev.es/en). Group complaints from reviews and forums, trace them back to the original quotes and compare existing solutions. Decide which idea deserves a test with real users. Run Assay on your own machine in **English or Spanish**.
+What app should you build next? **Assay groups recurring complaints from reviews and forums** and keeps each person's original words. Check what existing tools cover, find the gaps and decide what to build.
+
+Assay is an **open-source, self-hosted** app by [WhisperDev](https://whisperdev.es/en). It runs in English or Spanish.
 
 > “Every Friday I spend an hour on the phone confirming shift swaps.”
 
-Does the restaurant need another scheduling app? A confirmation link might be enough. In the demo, read three fictional accounts of the same problem, design a test and see how many restaurants would have to subscribe to cover your costs.
+When several people describe the same problem, what are they missing? In this example, the team already has a schedule. The hard part is knowing if the other person accepted a swap. Before building another scheduling app, test whether a confirmation link would do the job.
 
 ![Signals from three people describing the same problem, with a direct quote, frequency and workaround](docs/media/signals-en.webp)
 
-## Try the demo
+## Installation
 
-Install Git and Node.js 24.11 or later in the Node 24 series. On macOS, Linux or Windows, open a terminal and run
+You need Git and one of the two options in the table. For a new installation, download the source and open the project directory.
 
 ```sh
 git clone https://github.com/OrlandoHVProg/Assay.git
 cd Assay
-npm run demo -- --en
 ```
-
-Open the [shift swap example](http://127.0.0.1:4318/?lang=en#opportunities/case/demo-turnos/idea). You can start the demo without installing packages or configuring an AI provider. All examples and source links are fictional. Ctrl+C stops the process and discards the temporary database.
-
-1. Open **Signal**. Which step fails? How does each person work around it today?
-2. In **Idea → Explore hypotheses**, select a quote and describe a test that might rule out the proposal. Saving it is free.
-3. In **Business viability → Review assessment**, change the base case from 40 customers to 4. Monthly income after the listed costs drops from **345.60 USD** to **−37.44 USD**.
-4. Choose **Español** in the header to change the interface language. To start with Spanish sample data, stop the demo and run `npm run demo`.
-
-### Freelance demo
-
-Run `npm run demo -- --extras --en`. Open **Signals**, read the three fictional accounts and open the opportunity. In **Idea**, expand the hypothesis and click **Review assessment** for that task. In the central monthly scenario, change paying customers from 2 to 20. At $10 per month the estimate goes from −$14.60 to $160 after the listed costs, before taxes and your salary. This is a projection.
-
-<details>
-  <summary>See the opportunity on desktop and mobile</summary>
-  <p><img src="docs/media/opportunity-en.webp" alt="Task hypotheses and business assessment in the opportunity view" width="100%"></p>
-  <p><img src="docs/media/mobile-en.webp" alt="The same opportunity on a phone" width="320"></p>
-</details>
-
-## From a complaint to a decision
-
-| Question | Where to look |
-| --- | --- |
-| Who has this problem and how often? | **Signals** keeps the quote, link, context and current workaround. Repeated mentions by the same person do not count as independent evidence. |
-| Can a third party solve it? | **Classify and merge** separates addressable needs from issues only the platform owner can fix. Regular classification targets pending problems and preserves your corrections. |
-| Does an existing tool cover this task? | **Research** compares alternatives and shows the citations behind the conclusion. Reports without sufficient citations stay provisional. |
-| What can I test today? | **Idea** lets you explore hypotheses, record what happened when you tried another tool and compare a workflow change, a small tool and a standalone product. |
-| Would anyone pay? | **Business viability** combines seven factors with supporting evidence and three scenarios. Interviews help you check purchasing assumptions. |
-| Where could it fail? | **Lab** explores simulated objections. **Prototype** keeps offline browser checks separate from user tests. |
-
-[Walk through the restaurant case](docs/first-case.md) · [When Generate idea becomes available](docs/first-case.md#when-generate-idea-becomes-available) · [Sources and limitations](docs/english.md#sources-and-evidence)
-
-## What would you keep after costs?
-
-The demo assumes 40 restaurants paying 12 USD each. From 480 USD in monthly revenue, deduct 14.40 in fees, 40 for AI, 20 for infrastructure and 60 for acquisition. Break-even is **8 customers**, assuming four new customers that month. These estimates exclude taxes and your salary.
-
-<p align="center">
-  <img src="docs/media/forecast-en.webp" alt="Three scenarios with price, customers, AI costs, fees and acquisition costs" width="700">
-</p>
-
-A score of 73/100 with 30% coverage means that 70% of the weight is still unassessed. Open each factor and check the evidence before you decide. [Scoring, confidence and external data](docs/english.md#business-viability).
-
-## Installation
 
 The persistent installation is for one person. New installations start with no budget and no scheduled searches. Keep the port on loopback. The demo has its own separate database.
 
@@ -72,7 +31,7 @@ The persistent installation is for one person. New installations start with no b
 
 | From the `Assay` directory | Command | Storage |
 | --- | --- | --- |
-| Node.js 24 | `npm start` | `data/` or `ASSAY_DATA_DIR` |
+| Node.js 24.11+ (24.x) | `npm start` | `data/` or `ASSAY_DATA_DIR` |
 | Docker Compose 2.24 or later | `docker compose up -d --build` | Named volume `assay-data` |
 
 Open [Assay on your machine](http://127.0.0.1:4317/?lang=en). The minimal Docker image serves the panel without Chromium or OpenCLI.
@@ -96,6 +55,61 @@ Open [Assay on your machine](http://127.0.0.1:4317/?lang=en). The minimal Docker
 With Ollama, the model designs a one-step task. Assay renders an offline, interactive prototype using fictional data.
 
 With OpenAI, Gemini or Ollama, set `ASSAY_WEB_PROVIDER=searxng` to research with search excerpts and the selected model. Set `ASSAY_SEARXNG_URL` to your own JSON-enabled instance. Alternatively, `anthropic` delegates research to Claude with its own API key and charges. With a non-Anthropic primary provider, leaving it blank keeps web research off. Use `off` to disable it for any provider. [Setup and data sharing](docs/english.md#independent-search).
+
+## From a complaint to a decision
+
+| Question | Where to look |
+| --- | --- |
+| Who has this problem and how often? | **Signals** keeps the quote, link, context and current workaround. Repeated mentions by the same person do not count as independent evidence. |
+| Can a third party solve it? | **Classify and merge** separates addressable needs from issues only the platform owner can fix. Regular classification targets pending problems and preserves your corrections. |
+| Does an existing tool cover this task? | **Research** compares alternatives and shows the citations behind the conclusion. Reports without sufficient citations stay provisional. |
+| What can I test today? | **Idea** lets you explore hypotheses, record what happened when you tried another tool and compare a workflow change, a small tool and a standalone product. |
+| Would anyone pay? | **Business viability** combines seven factors with supporting evidence and three scenarios. Interviews help you check purchasing assumptions. |
+| Where could it fail? | **Lab** explores simulated objections. **Prototype** keeps offline browser checks separate from user tests. |
+
+[Walk through the restaurant case](docs/first-case.md) · [When Generate idea becomes available](docs/first-case.md#when-generate-idea-becomes-available) · [Sources and limitations](docs/english.md#sources-and-evidence)
+
+## Try the demo
+
+Install Git and Node.js 24.11 or later in the Node 24 series. On macOS, Linux or Windows, open a terminal and run
+
+```sh
+git clone https://github.com/OrlandoHVProg/Assay.git
+cd Assay
+npm run demo -- --en
+```
+
+Open the [shift swap example](http://127.0.0.1:4318/?lang=en#opportunities/case/demo-turnos/idea). You can start the demo without installing packages or configuring an AI provider. All examples and source links are fictional. Ctrl+C stops the process and discards the temporary database.
+
+1. Open **Signal**. Which step fails? How does each person work around it today?
+2. In **Idea → Explore hypotheses**, select a quote and describe a test that might rule out the proposal. Saving it is free.
+3. In **Business viability → Review assessment**, change the base case from 40 customers to 4. Monthly income after the listed costs drops from **345.60 USD** to **−37.44 USD**.
+4. Choose **Español** in the header to change the interface language. To start with Spanish sample data, stop the demo and run `npm run demo`.
+
+<details>
+  <summary>See the opportunity on desktop and mobile</summary>
+  <p><img src="docs/media/opportunity-en.webp" alt="Task hypotheses and business assessment in the opportunity view" width="100%"></p>
+  <p><img src="docs/media/mobile-en.webp" alt="The same opportunity on a phone" width="320"></p>
+</details>
+
+<a id="freelance-demo"></a>
+
+<details>
+  <summary>Another optional example · Out-of-scope revisions</summary>
+
+Run `npm run demo -- --extras --en`. Open **Signals**, read the three fictional accounts and open the opportunity. In **Idea**, expand the hypothesis and click **Review assessment** for that task. In the central monthly scenario, change paying customers from 2 to 20. At $10 per month the estimate goes from −$14.60 to $160 after the listed costs, before taxes and your salary. This is a projection.
+
+</details>
+
+## What would you keep after costs?
+
+The demo assumes 40 restaurants paying 12 USD each. From 480 USD in monthly revenue, deduct 14.40 in fees, 40 for AI, 20 for infrastructure and 60 for acquisition. Break-even is **8 customers**, assuming four new customers that month. These estimates exclude taxes and your salary.
+
+<p align="center">
+  <img src="docs/media/forecast-en.webp" alt="Three scenarios with price, customers, AI costs, fees and acquisition costs" width="700">
+</p>
+
+A score of 73/100 with 30% coverage means that 70% of the weight is still unassessed. Open each factor and check the evidence before you decide. [Scoring, confidence and external data](docs/english.md#business-viability).
 
 ## Guides
 
