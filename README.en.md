@@ -89,6 +89,8 @@ Open [Assay on your machine](http://127.0.0.1:4317/?lang=en). The minimal Docker
 | Text analysis with Gemini 3.1 Flash-Lite | `ASSAY_PROVIDER=gemini` and `GEMINI_API_KEY` |
 | Local inference with Ollama | `ASSAY_PROVIDER=ollama` and `ASSAY_OLLAMA_MODEL` set to the model installed on the Node host |
 
+With Ollama, the model designs a one-step task. Assay renders an offline, interactive prototype using fictional data.
+
 With a different primary provider, research with native web citations requires an explicit `ASSAY_WEB_PROVIDER=anthropic` and an Anthropic key. Those requests go to Anthropic and incur separate charges. Set the web provider to `off` to disable model web search. Remote models receive task content. Downloading source material still needs a network connection.
 
 ## Guides

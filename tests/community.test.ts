@@ -4,6 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { evaluateBusiness, forecast, factors } from '../public/economics.js';
+import { IDEA_SCHEMA } from '../src/idea.ts';
+import { LAB_SCHEMA } from '../src/lab.ts';
 import { providerConfig, providerClient } from '../src/providers.ts';
 import { createApplication } from '../src/server.ts';
 
@@ -114,4 +116,21 @@ test('configuración nueva, persistencia por tarea, versión obsoleta y aislamie
     assert.equal(app.snapshot().budget.limitUsd,9);
     for(const action of ['settings','settings/models','signals/run','opportunities/card/research'])assert.equal((await post(action,{})).status,403);
   }finally{await app.close();await rm(dataDir,{recursive:true,force:true});}
+});
+
+test('Ollama receives bounded local schemas and the job language without mutating shared prompts',async()=>{
+  const {client,calls}=setup('ollama',()=>Response.json({done:true,message:{content:'{}'}}));
+  const before=JSON.stringify([IDEA_SCHEMA,LAB_SCHEMA]);
+  await client.complete({...request,outputSchema:IDEA_SCHEMA,responseLanguage:'en'});
+  await client.complete({...request,outputSchema:LAB_SCHEMA,responseLanguage:'es'});
+  const [idea,lab]=calls.map(call=>call.body);
+  assert.equal(idea.think,false);
+  assert.match(idea.messages[0].content,/Write all prose in English/);
+  assert.match(lab.messages[0].content,/Escribe en español/);
+  assert.equal(idea.format.properties.mvpScope.minItems,1);
+  assert.equal(idea.format.properties.routes.properties.tool.properties.test.minLength,1);
+  assert.equal(lab.format.properties.cast.minItems,4);
+  assert.equal(lab.format.properties.cast.maxItems,5);
+  assert.equal(lab.format.properties.week.maxItems,10);
+  assert.equal(JSON.stringify([IDEA_SCHEMA,LAB_SCHEMA]),before);
 });

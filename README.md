@@ -87,6 +87,8 @@ Abre [Assay en tu equipo](http://127.0.0.1:4317/). Para elegir proveedor, copia 
 | Analizar texto con Gemini 3.1 Flash-Lite | `ASSAY_PROVIDER=gemini` y `GEMINI_API_KEY` |
 | Ejecutar un modelo local con Ollama | `ASSAY_PROVIDER=ollama` y `ASSAY_OLLAMA_MODEL` con el nombre instalado en el mismo equipo que Node |
 
+Con Ollama, el modelo diseña una tarea de un paso. Assay la convierte en un prototipo interactivo sin conexión y con datos ficticios.
+
 Con un proveedor principal distinto de Anthropic, la investigación web con citas requiere activar `ASSAY_WEB_PROVIDER=anthropic` y aportar su clave. Estas consultas se envían a Anthropic y se cobran aparte. Usa `off` para desactivar la búsqueda web del modelo. Los modelos remotos reciben contenido de la tarea. Descargar fuentes también requiere conexión.
 
 ## Guías

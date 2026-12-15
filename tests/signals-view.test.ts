@@ -1944,7 +1944,7 @@ test('un rótulo seguido de dos puntos no arrastra la puntuación que traía', (
   assert.match(body, /<strong>Momento<\/strong>: Sin día ni momento legibles/);
   assert.match(body, /<strong>Persona mayor<\/strong>: No se aclara con el registro/);
   assert.match(body, /<strong>Familiar cuidador<\/strong>: No tengo tiempo/);
-  assert.match(body, /<span class="severity medium">Media<\/span>Sin rol<\/li>/);
+  assert.match(body, /<span class="severity medium">Media<\/span> Sin rol<\/li>/);
   assert.ok(body.includes(`<strong>Guía ${ESCAPED}</strong>: Acompaña por videollamada`));
   assert.doesNotMatch(body.replace(/&[a-z#0-9]+;/g, 'x'), /[.:;,]<\/strong>:|<strong><\/strong>/);
   assertInert(body);

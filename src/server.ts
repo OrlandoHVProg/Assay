@@ -260,7 +260,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   const guard = (input: Parameters<ClaudeClient['complete']>[0]) => {
     if (options.demo) throw new Error('La demo funciona sin IA.');
     if (input.webSearch && !webReady()) throw new Error('La búsqueda con citas requiere Anthropic. Revisa ASSAY_WEB_PROVIDER y ANTHROPIC_API_KEY.');
-    return language.current() === 'en' ? { ...input, system: systemForLanguage(input.system, 'en') } : input;
+    return language.current() === 'en' ? { ...input, responseLanguage:'en' as const, system: systemForLanguage(input.system, 'en') } : input;
   };
   const client = options.clientFactory ? options.clientFactory(clientOptions) : {
     setModels: (life:string,research:string) => primary.setModels(life,research),
@@ -705,7 +705,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
               ...(current.neighborhood ? { reviewHistory: [...historyOf(current.reviewHistory), { kind: 'neighborhood_replaced', actor: 'system', realTime: currentTime(), simTime: world.simTime, previousStatus: current.status, neighborhoodSnapshot: structuredClone(current.neighborhood) }] } : {}) });
           });
         } else {
-          const prototype = await buildPrototype(client, opportunity, dataDir);
+          const prototype = await buildPrototype(client, opportunity, dataDir, { language:language.current(), guided:external?.provider === 'ollama' });
           await engine.serialOperation(() => {
             const world = engine.getState();
             const current = world.opportunities.find(item => item.id === id)!;

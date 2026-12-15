@@ -115,17 +115,26 @@ function verdict(report) {
   return trUI('Evidencia insuficiente');
 }
 
-function diagnostics(report) {
-  const data = report.citationDiagnostics;
+export function citationReason(message) {
+  const match=typeof message==='string' && message.match(/^(.+) \((\d+)\)$/);
+  return match ? trUI(match[1])+' ('+match[2]+')' : trUI(message);
+}
+
+export function citationCounts(data) {
   const numbers = data ? [[data.results, trUI('resultado'), trUI('resultados')], [data.annotations, trUI('anotación'), trUI('anotaciones')],
     [data.admitted, trUI('cita admitida'), trUI('citas admitidas')], [data.matched, trUI('coincidencia'), trUI('coincidencias')],
     [data.supported, trUI('cita decisiva'), trUI('citas decisivas')]].filter(([value]) => Number.isSafeInteger(value)) : [];
   const searches = data?.search ? [[data.search.requests, trUI('búsqueda'), trUI('búsquedas')], [data.search.hits, trUI('resultado bruto'), trUI('resultados brutos')],
     [data.search.repeated, trUI('consulta repetida'), trUI('consultas repetidas')], [data.search.failed, trUI('fallida'), trUI('fallidas')]] : [];
-  const reasons = Array.isArray(data?.reasons) ? data.reasons.map(item => text(item)).filter(Boolean) : [];
   return `${numbers.length ? `<p class="source-note">${numbers.map(args => plural(...args)).join(' · ')}</p>` : ''}
-    ${searches.length ? `<p class="source-note">${searches.map(args => plural(...args)).join(' · ')}</p>` : ''}
-    ${[...new Set([text(report.addressableReason), text(data?.reason), ...reasons].filter(Boolean))].map(item => `<p>${esc(item)}</p>`).join('')}
+    ${searches.length ? `<p class="source-note">${searches.map(args => plural(...args)).join(' · ')}</p>` : ''}`;
+}
+
+function diagnostics(report) {
+  const data = report.citationDiagnostics;
+  const reasons = Array.isArray(data?.reasons) ? data.reasons.map(item => citationReason(text(item))).filter(Boolean) : [];
+  return `${citationCounts(data)}
+    ${[...new Set([text(report.addressableReason), trUI(text(data?.reason)), ...reasons].filter(Boolean))].map(item => `<p>${esc(item)}</p>`).join('')}
     ${renderResearchReport(report, trUI('Investigación de la tarea'), { real: true, hideHeading: true, showMissingCitation: false })}`;
 }
 
@@ -148,7 +157,7 @@ function hypothesisRow(h, quotes, { busy, canResearch, reason, confirmId, confir
   const stale = h.stale || selected.length !== ids.length;
   const status = [h.archived ? trUI('Archivada') : h.active ? trUI('Informe en uso') : h.inUse ? trUI('Informe anterior en uso') : '', verdict(h.report),
     stale ? trUI('Citas modificadas') : ''].filter(Boolean).join(' · ');
-  const note = h.report && !h.active && !h.canActivate ? trUI(h.activationReason) || h.report.citationDiagnostics?.reason : '';
+  const note = h.report && !h.active && !h.canActivate ? trUI(h.activationReason) || trUI(h.report.citationDiagnostics?.reason) : '';
   const button = (action, label, style = 'text-button', disabled = false, modal = false) =>
     `<button type="button" class="${style}" data-hypothesis-${action}="${esc(h.id)}" data-focus-key="hypothesis-${action}:${esc(h.id)}"${modal ? ' aria-haspopup="dialog"' : ''}${locked(busy || disabled)}>${label}</button>`;
   const draft = [[trUI('Alternativa actual'), h.alternative], [trUI('Limitación por comprobar'), h.limitation], [trUI('Pregunta'), h.question], [trUI('Solución propuesta'), h.solution], [trUI('Prueba propuesta'), h.test]]

@@ -37,6 +37,28 @@ try {
     await open.waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'),'en');
     assert.match(await page.locator('main').innerText(),/Confirm shift swaps/);
+    const [lab,idea,counts,reason,failed]=await page.evaluate(async()=>{
+      const view=await import('/signals-view.js');
+      const {citationCounts,citationReason}=await import('/hypotheses.js');
+      const {trUI}=await import('/language.js');
+      return [
+        view.renderLabBody({week:[{day:'Lunes',moment:'Afternoon',whatHappens:'Keep text'}],
+          cast:[{role:'Shift manager',stance:'Keep original'}]}),
+        view.renderIdea({idea:{evidenceType:'Idea sobre señal real (3 citas) e informe con 1 fuente consultada; demanda sin validar',oneLiner:'Guardar · unchanged'}}),
+        citationCounts({results:1,annotations:2,matched:1,supported:1,search:{requests:1,hits:1,repeated:0,failed:0}}),
+        trUI('La cita no acredita el paso sin otra cuenta.'),
+        citationReason('Errores del buscador (2)'),
+      ];
+    });
+    assert.match(counts,/1 result · 2 annotations · 1 match · 1 decisive citation/);
+    assert.match(counts,/1 search · 1 raw result/);
+    assert.equal(failed,"Search errors (2)");
+    assert.match(reason,/without another account/);
+    assert.match(lab,/Monday/);
+    assert.match(lab,/Stance:.*Keep original/);
+    assert.doesNotMatch(lab,/Lunes|Postura/);
+    assert.match(idea,/3 quotes · 1 source reviewed/);
+    assert.match(idea,/Guardar · unchanged/);
     await open.click();
     const modal = page.locator('.business-dialog');
     assert.match(await modal.innerText(),/Business viability/);

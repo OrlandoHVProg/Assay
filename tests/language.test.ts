@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { outputLanguage, systemForLanguage } from '../src/language.ts';
 import { createApplication } from '../src/server.ts';
+import { classificationConcern } from '../src/signals/classification.ts';
 import catalog from '../public/english.js';
 
 test('Concurrent jobs keep their own language while the scheduler uses the instance default', async () => {
@@ -61,5 +62,14 @@ test('English catalog covers literal UI keys and contains only plain text',()=>{
   for(const value of Object.values(catalog)){
     assert.ok(value.trim());
     assert.doesNotMatch(value,/[<>]|%s/);
+  }
+});
+
+test('English access concerns are flagged for review while literal values stay stable',()=>{
+  const text=systemForLanguage('«Acceso por comprobar» o "desconocido" si no consta. Valor: "unmet_need".','en');
+  assert.match(text,/«Access not verified» o "unknown"/);
+  assert.match(text,/"unmet_need"/);
+  for(const natureReason of ['Access not verified. A connection is needed.', 'Acceso por comprobar.']){
+    assert.equal(classificationConcern({solver:'third_party',nature:'unmet_need',natureReason}),'uncertain');
   }
 });

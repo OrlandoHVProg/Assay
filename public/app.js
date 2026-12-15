@@ -2,7 +2,7 @@ import {trUI,appLocale,language,initializeLanguage} from './language.js';
 import {icon, mountIcons} from './icons.js';
 import {readCase,nextStep} from './decisions.js';
 import {renderBusiness,installBusiness} from './business.js';
-import {installHypotheses,renderHypotheses} from './hypotheses.js';
+import {citationCounts,citationReason,installHypotheses,renderHypotheses} from './hypotheses.js';
 import {interviewEvidence} from './validation.js';
 import {renderPotential} from './potential.js';
 import {bindContrast,renderContrast,renderContrastHistory} from './contrast.js';
@@ -991,13 +991,21 @@ function opportunityState(o){
  return {busyStage:{research:working,idea:ideaBusy,lab:labBusy,neighborhood:neighborhoodBusy,prototype:prototypeBusy},reviewing,failures,open:o.status!=='dismissed',
   doing:working?'research':ideaBusy?'idea':labBusy?'lab':neighborhoodBusy?'neighborhood':prototypeBusy?'prototype':null,locked:(Array.isArray(jobs)&&jobActive)||working||prototypeBusy||ideaBusy||labBusy||neighborhoodBusy||reviewing};
 }
-const STAGE_PURPOSES={research:'Investigar:',idea:'Idea:',lab:'Laboratorio:',neighborhood:'Barrio:',prototype:trUI('Prototipo elegido:')};
+function stageMessage(message) {
+ if(language!=='en'||typeof message!=='string')return message;
+ const failed='No se pudo completar la tarea prevista sin red. Revisa el ejemplo y el cambio de estado.';
+ if(message.startsWith(failed))return trUI(failed);
+ const missing=message.match(/^(La idea llegó incompleta|El ensayo llegó incompleto): falta «([\w.-]+)»\. (El consumo de la llamada quedó registrado y no se ha repetido\.)$/);
+ if(missing)return trUI(missing[1])+'. Missing field “'+missing[2]+'”. '+trUI(missing[3]);
+ return trUI(message);
+}
+const STAGE_PURPOSES={research:'Investigar:',idea:'Idea:',lab:'Laboratorio:',neighborhood:'Barrio:',prototype:'Prototipo elegido:'};
 /** Show the fund and the last settled call for this stage. The server checks the reservation for the new request. */
 function costNote(action){
- const fund=action==='prototype'?trUI('prototipos y margen'):trUI('investigación');
+ const fund=action==='prototype'?trUI('Presupuesto de prototipos y margen'):trUI('Presupuesto de investigación');
  const last=array(snapshot.budget.recent).find(call=>call?.status==='settled'&&typeof call.purpose==='string'
   &&call.purpose.startsWith(STAGE_PURPOSES[action])&&Number.isFinite(call.actualUsd));
- return `${trUI("Presupuesto de")} ${fund}${last?` ${trUI("· Último cargo")} ${last.actualUsd>0&&last.actualUsd<0.005?`${trUI("menor de")} `+amount(0.01):amount(last.actualUsd)}`:''}`;
+ return `${fund}${last?` ${trUI("· Último cargo")} ${last.actualUsd>0&&last.actualUsd<0.005?`${trUI("menor de")} `+amount(0.01):amount(last.actualUsd)}`:''}`;
 }
 
 function renderVerdict(o,state,{showSaturation=true}={}){
@@ -1041,25 +1049,24 @@ function firstProof(o,lead){
  const then=Array.isArray(report.examinedSignalIds)?new Set(report.examinedSignalIds):null;
  const fresh=then?verifiedQuotes(o).filter(item=>!then.has(item.id)).length:0;
  const date=Number.isFinite(report.researchedAt)?dateText(report.researchedAt,{year:true}):'';
- const scope=then?trUI('Informe')+(date?` ${trUI("del")} `+esc(date):'')+' · '+integer(then.size)+` ${trUI("citas de partida")}`+
+ const scope=then?(date?trUI('Informe del')+' '+esc(date):trUI('Informe'))+' · '+integer(then.size)+' '+(then.size===1?trUI('cita de partida'):trUI('citas de partida'))+
   (fresh?' · '+integer(fresh)+` ${trUI("en la ficha actual que no se examinaron en ese informe")}`:''):
   date?`${trUI("Informe del")} `+esc(date)+` ${trUI("· Sin desglose de las citas de partida")}`:'';
  const rejected=Object.entries({type:trUI('tipo'),url:trUI('enlace'),empty:trUI('sin texto'),duplicate:trUI('repetida'),limit:trUI('límite'),format:trUI('formato')})
   .filter(([key])=>diagnostics?.rejected?.[key]>0).map(([key,label])=>label+' · '+num(diagnostics.rejected[key]));
  const counts=diagnostics?
-  `<details class="proof-counts fold" data-evidence="proof-counts:${id}"><summary data-focus-key="proof-counts:${id}">${trUI("Cómo se verificaron las citas")}${icon('chevron')}</summary><p>`+
-  [num(diagnostics.results)+` ${trUI("resultados")}`,num(diagnostics.annotations)+` ${trUI("anotaciones")}`,num(diagnostics.admitted)+` ${trUI("citas admitidas")}`,
-   num(diagnostics.matched)+` ${trUI("coincidencias literales")}`,num(diagnostics.supported)+` ${trUI("con respaldo para decidir")}`].join(' · ')+'</p>'+
-   (diagnostics.search?'<p>'+[num(diagnostics.search.requests)+` ${trUI("búsquedas")}`,num(diagnostics.search.hits)+` ${trUI("resultados recibidos")}`,num(diagnostics.search.repeated)+` ${trUI("consultas repetidas")}`,num(diagnostics.search.failed)+` ${trUI("fallidas")}`].join(' · ')+'</p>':'')+
+  `<details class="proof-counts fold" data-evidence="proof-counts:${id}"><summary data-focus-key="proof-counts:${id}">${trUI("Cómo se verificaron las citas")}${icon('chevron')}</summary>`+
+   citationCounts(diagnostics)+
    (rejected.length?'<p>'+rejected.join(' / ')+'</p>':'')+
-   array(diagnostics.reasons).filter(reason=>reason!==why).map(reason=>'<p>'+esc(reason)+'</p>').join('')+'</details>':'';
+   array(diagnostics.reasons).filter(reason=>reason!==why).map(reason=>'<p>'+esc(citationReason(reason))+'</p>').join('')+'</details>':'';
  // Preserve the full report. Fold only at a sentence boundary so the
  // visible conclusion is never a fragment cut short by layout.
  const excerpt=summary.length>300?summary.match(/^[\s\S]{90,240}?[.!?](?=\s)/u)?.[0]:null;
  const more=excerpt?`<details class="proof-more fold" data-evidence="proof-more:${id}"><summary data-focus-key="proof-more:${id}">${trUI("Ampliar conclusión")}${icon('chevron')}</summary><p>${esc(summary.slice(excerpt.length).trim())}</p></details>`:'';
  const finding=summary||why?`<section class="proof-finding"><h3>${trUI("Conclusión del informe")}</h3>
+  ${isRealSignal(o)&&array(report.sources).length===1?`<p class="source-note">${trUI('Solo hay una fuente citada. Contrasta otras alternativas antes de sacar conclusiones sobre el mercado.')}</p>`:''}
   ${summary?`<p>${esc(excerpt||summary)}</p>${more}`:''}
-  ${why?`<p class="proof-reason">${esc(why)}</p>`:''}</section>`:'';
+  ${why?`<p class="proof-reason">${esc(trUI(why))}</p>`:''}</section>`:'';
  const next=task||objection?`<section class="proof-next">
   <h3>${o.status==='dismissed'||nextStep(o)==='En espera'?trUI('Sugerencia del informe'):task?trUI('Siguiente contraste'):trUI('Objeción')}</h3>
   ${task?`<p>${esc(task.slice(0,1000))}</p>`:''}
@@ -1152,7 +1159,7 @@ function renderPrototypeTests(card,editable=false,locked=false){
  const records=checks.slice().reverse().map(item=>{
   const label=item.kind==='technical'?`${trUI("Recorrido técnico ·")} `+(item.outcome==='passed'?trUI('Superado'):trUI('Fallido'))
    :`${trUI("Prueba humana ·")} `+(Object.hasOwn(outcomes,item.outcome)?outcomes[item.outcome]:trUI('Sin resultado'));
-  return '<li><strong>'+label+'</strong> · '+esc(reviewTime(item.at))+'<p>'+esc(item.note)+'</p></li>';
+  return '<li><strong>'+label+'</strong> · '+esc(reviewTime(item.at))+'<p>'+esc(item.kind==='technical'?stageMessage(item.note):item.note)+'</p></li>';
  }).join('');
  const flags=locked?'disabled':'';
  const controls=editable?
@@ -1165,7 +1172,7 @@ function renderPrototypeTests(card,editable=false,locked=false){
     `<p class="source-note">${trUI("Solo se guarda en este equipo. Omite nombres y datos de contacto.")}</p>`+
     '<button type="button" class="button small" data-kind="human" data-prototype-test="'+id+'" data-focus-key="save-prototype:'+id+'" '+flags+'>'+trUI('Guardar observación')+'</button></form></details>':'';
  return '<div class="prototype-scenario">'+
-  '<p class="prototype-progress"><strong>'+(card.prototypeStale?trUI('Generado para la idea anterior'):trUI('Generado'))+'</strong>'+
+  '<p class="prototype-progress"><strong>'+(card.prototypeStale?trUI('Generado para la idea anterior'):proto.guided?trUI('Prototipo guiado de un paso'):trUI('Generado'))+'</strong>'+
   `<span>${trUI("Recorrido técnico ·")} `+(!technical?trUI('Pendiente'):technical.outcome==='passed'?trUI('Superado'):trUI('Fallido'))+'</span>'+
   `<span>${trUI("Prueba humana ·")} `+(!human.length?trUI('Pendiente'):human.filter(check=>check.outcome==='completed').length+` ${trUI("de")} `+human.length+` ${trUI("sin ayuda")}`)+'</span></p>'+
   (proto.syntheticObjection?`<p><strong>${trUI("Objeción simulada")}</strong> · `+esc(proto.syntheticObjection)+'</p>':'')+
@@ -1260,7 +1267,7 @@ function renderOpportunityActions(o,state,{review=false}={}){
  return {
   hypotheses,guidance,manual:after?manual:'',comparisonShown:real&&open&&!confirming&&!o.resolved&&!o.reviewRequired,
   header:(prominent?`<div class="mesa-commands">${prominent}</div>`:'')+(after?'':manual),
-  notices:`${taskProgress}${needed}${blocked}${state.failures.map(([stageName,message])=>`<p class="form-error" role="status"><strong>${stageName}:</strong> ${esc(message)}</p>`).join('')}`,
+  notices:`${taskProgress}${needed}${blocked}${state.failures.map(([stageName,message])=>`<p class="form-error" role="status"><strong>${stageName}:</strong> ${esc(stageMessage(message))}</p>`).join('')}`,
   research:context('research'),idea:shareCounts+context('idea'),lab:context('lab'),neighborhood:context('neighborhood'),prototype:prototype+prototypeTests+context('prototype'),
   interviews:decisionState+(next==='interview'?'':decisionButton),
  };

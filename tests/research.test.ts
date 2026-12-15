@@ -550,3 +550,43 @@ test('el motivo distingue búsquedas omitidas o con error de resultados sin cita
     if (failed) assert.match(report.citationDiagnostics!.reasons.join(' '), /Consultas repetidas \(1\)/);
   }
 });
+
+test('A guided prototype renders model data as text and still needs an independent check',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'assay-guided-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const card={id:'case',title:'Swaps',problem:'Confirm a swap',status:'researched',
+    research:{summary:'Report',recommendation:'explore',sources:[{url:'https://example.test/rota'}]},
+    idea:{oneLiner:'Confirm by phone',mvpScope:['Confirm'],outOfScope:['Billing']}};
+  const scenario={example:'Friday <b>PM</b> & Saturday',initialState:'Pending',task:'Review shift',action:'Confirm shift',expected:'Confirmed'};
+  const client={async complete(input:any){
+    assert.equal(input.outputSchema.properties.html,undefined);
+    return {text:JSON.stringify({scenario,notes:'Observe',html:'Unexpected markup'}),costUsd:0,usage:{},sources:[]};
+  }};
+  for(const language of ['en','es'] as const){
+    const result=await buildPrototype(client,card,dir,{guided:true,language});
+    const html=await readFile(join(dir,'prototypes',result.id,'index.html'),'utf8');
+    assert.ok(html.includes('<html lang="'+language+'">'));
+    assert.match(html,/Friday &lt;b&gt;PM&lt;\/b&gt; &amp; Saturday/);
+    assert.doesNotMatch(html,/Unexpected markup/);
+    assert.match(html,/connect-src 'none'/);
+    assert.match(html,/data-assay-state[^>]*>Pending/);
+    assert.match(html,/<button id="apply">Confirm shift<\/button>/);
+    assert.ok(html.includes(language==='en'?'Start over':'Volver a empezar'));
+    assert.equal(result.guided,true);
+    assert.equal('checks' in result,false);
+  }
+  scenario.expected=scenario.initialState;
+  await assert.rejects(buildPrototype(client,card,dir,{guided:true}),/tarea comprobable/);
+});
+
+test('one cited page can support a task but cannot establish an open market',async()=>{
+  const text=reportJson({saturation:'open'});
+  const one=consulted.slice(0,1);
+  const report=await investigate(researchClient(text,one,[{...one[0],citedText:decisiveQuote}]).client,signalCase(),[],[]);
+  assert.equal(report.assessment,'supported');
+  assert.equal(report.saturation,'unknown');
+  const links=await investigate(researchClient(text,consulted,[]).client,signalCase(),[],[]);
+  assert.equal(links.saturation,'unknown');
+  const several=await investigate(researchClient(text).client,signalCase(),[],[]);
+  assert.equal(several.saturation,'open');
+});

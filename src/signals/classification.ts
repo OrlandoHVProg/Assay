@@ -60,7 +60,7 @@ export function classificationInput(niche: Pick<Niche, 'name' | 'description'>,
 export function classificationConcern(cluster: Pick<Cluster, 'nature' | 'solver' | 'natureReason'>): Concern | null {
   if (cluster.solver === 'third_party' && (cluster.nature === 'app_defect' || cluster.nature === 'pricing')) return 'conflict';
   const reason = cluster.natureReason.trim().toLowerCase();
-  if (/^(?:acceso por comprobar|no queda claro|no se puede determinar|no hay evidencia suficiente|clasificación dudosa|faltan datos|uncertain)\b/u.test(reason)) return 'uncertain';
+  if (/^(?:acceso por comprobar|no queda claro|no se puede determinar|no hay evidencia suficiente|clasificación dudosa|faltan datos|uncertain|access not verified|access to verify|unclear|insufficient evidence|not enough evidence)\b/u.test(reason)) return 'uncertain';
   return null;
 }
 

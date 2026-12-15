@@ -24,13 +24,49 @@ export function providerConfig(env: NodeJS.ProcessEnv) {
 }
 type Config = NonNullable<ReturnType<typeof providerConfig>>;
 
+// Keep the shared schema compatible with Claude. Ollama can additionally bound
+// lists during decoding, before a small model repeats rows to its token limit.
+function localFormat(schema: Record<string, unknown>) {
+  const format = structuredClone(schema);
+  type Field = { type?: string; minItems?: number; maxItems?: number; items?: { properties?: Record<string, Field> } };
+  const fields = format.properties as Record<string, Field> | undefined;
+  if (!fields) return format;
+  function limit(field: Field | undefined, min: number, max: number) {
+    if (field?.type === 'array') Object.assign(field, { minItems:min, maxItems:max });
+  }
+  if (fields.routes && fields.oneLiner) {
+    limit(fields.differentiation, 0, 5);
+    // Each route has eight required non-empty strings. Keep the provider from
+    // using an empty string as a substitute for an untested assumption.
+    const routes = fields.routes as {properties?:Record<string,{properties?:Record<string,Field>}>};
+    for (const route of Object.values(routes.properties ?? {})) {
+      for (const field of Object.values(route.properties ?? {})) {
+        if (field.type === 'string') Object.assign(field, { minLength:1 });
+      }
+    }
+    for (const key of ['mvpScope','outOfScope','interviewQuestions','riskiestAssumptions']) limit(fields[key], 1, 6);
+  } else if (fields.cast && fields.week) {
+    limit(fields.cast, 4, 5);
+    limit(fields.cast.items?.properties?.anchoredOn, 1, 4);
+    limit(fields.week, 5, 10);
+    limit(fields.objections, 1, 6);
+    limit(fields.interviewGuide, 1, 5);
+    limit(fields.interviewGuide?.items?.properties?.questions, 1, 5);
+    for (const key of ['adoptionBlockers','edgeCases','suggestedQueries','killCriteria']) limit(fields[key], 0, 6);
+  }
+  return format;
+}
+
 function build(config: Config, input: CompleteInput) {
   const { model, provider, credential, max } = config;
   const tokens = input.maxTokens;
   if (!Number.isSafeInteger(tokens) || tokens < 1 || tokens > max) throw new ClaudePreflightError('Límite de salida incompatible');
   if (provider !== 'ollama' && !credential) throw new ClaudePreflightError(`Falta ${config.key}`);
-  const schema = input.outputSchema;
-  const system = input.system + (schema ? '\nDevuelve solo JSON válido que cumpla este esquema: '+JSON.stringify(schema) : '');
+  const schema = provider === 'ollama' && input.outputSchema ? localFormat(input.outputSchema) : input.outputSchema;
+  const instruction = input.responseLanguage === 'en'
+    ? 'Return only valid JSON following this schema. Write all prose in English, keeping quotes and enum values unchanged.'
+    : 'Devuelve solo JSON válido que cumpla este esquema. Escribe en español y conserva citas y enumeraciones.';
+  const system = input.system + (schema ? '\n'+instruction+'\n'+JSON.stringify(schema) : '');
   const messages = [{ role: 'system', content: system }, ...input.messages];
   const headers: Record<string,string> = { 'Content-Type': 'application/json' };
   if (provider === 'gemini') return {
@@ -45,7 +81,7 @@ function build(config: Config, input: CompleteInput) {
     body:{ model, messages, store:false, max_completion_tokens:tokens, ...(schema && { response_format:{ type:'json_object' } }) },
   };
   return { url:'http://127.0.0.1:11434/api/chat', headers,
-    body:{ model, messages, stream:false, options:{ num_predict:tokens }, ...(schema && { format:schema }) } };
+    body:{ model, messages, stream:false, think:false, options:{ num_predict:tokens, temperature:0.2 }, ...(schema && { format:schema }) } };
 }
 
 // Alternative providers never inherit the Anthropic key. Native web citations must originate

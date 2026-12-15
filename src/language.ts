@@ -16,7 +16,9 @@ export function outputLanguage(fallback: Language) {
 
 export function systemForLanguage(system: string, lang: Language) {
   if (lang === 'es') return system;
-  const instruction = system.replaceAll(/\ben español\b/gi, 'en inglés');
+  const instruction = system.replaceAll(/\ben español\b/gi, 'en inglés')
+    .replaceAll('«Acceso por comprobar»', '«Access not verified»')
+    .replaceAll('"desconocido" si no consta', '"unknown" si no consta');
   return instruction + '\nWrite user-facing prose and interface labels in English. Keep original quotes verbatim. '
     + 'Preserve URLs, IDs, JSON keys, exact enums and required literal values. Use the specified search language for queries.';
 }

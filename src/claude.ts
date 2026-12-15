@@ -381,6 +381,8 @@ export interface CitationDiagnostics {
 }
 
 export interface CompleteInput {
+  /** Language for transport-specific JSON guidance. Never changes the source text. */
+  responseLanguage?: 'en' | 'es';
   category: SpendCategory;
   model?: string;
   system: string;
