@@ -22,3 +22,6 @@ backups/
 settings.json
 playwright-report/
 test-results/
+.impeccable/
+.private/
+*.local

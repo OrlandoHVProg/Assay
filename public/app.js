@@ -2728,7 +2728,10 @@ async function setClusterPage(offset){
  const loading=viewReads&&loadSignals({reuse:true,positionOnly:true});
  if(!currentSignalPage())renderView();
  if(loading)await loading;
- if(currentView==='signals'&&!signalReadError()&&signalsState.pageOffset===offset)focusListStart('signals:list');
+ // A detail read can finish after the next keypress. Keep focus in the stage selector
+ // if the reader has already moved there instead of taking it back to the list.
+ if(currentView==='signals'&&!signalReadError()&&signalsState.pageOffset===offset&&
+    !document.activeElement?.closest?.('details.cluster-stage'))focusListStart('signals:list');
 }
 function setNichePage(offset){
  nichePageOffset=listPage(signalsData?.niches.length??0,offset).offset;
@@ -3307,7 +3310,7 @@ document.addEventListener('keydown',event=>{
    event.preventDefault();setSignalsPanel('close');return;
   }
   const menu=event.target.closest?.('details.menu[open], #connection-panel[open]')||event.target.closest?.('details.mesa-filters[open]');
-  if(menu){event.preventDefault();menu.open=false;menu.querySelector('summary')?.focus();}
+  if(menu){event.preventDefault();menu.querySelector('summary')?.focus({preventScroll:true});menu.open=false;}
   else if(currentView==='signals'&&compactScreen()&&event.target.closest?.('[data-signal-case]')){event.preventDefault();closeSignalCluster();}
   else if(currentView==='opportunities'&&!reviewActive()&&event.target.closest?.('.action')&&reviewCancel())event.preventDefault();
  }

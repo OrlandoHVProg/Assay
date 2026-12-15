@@ -1,0 +1,41 @@
+# Guía de Assay
+
+## Del problema a la prueba
+
+Selecciona unos pocos nichos y fuentes al empezar. Las opciones incluyen reseñas de App Store, Hacker News, Stack Exchange, incidencias de GitHub, foros Discourse compatibles, Reddit opcional, búsqueda web y aportes manuales. Las consultas automáticas están sujetas a las condiciones de cada servicio. Respeta las restricciones de acceso, atribución, conservación y reutilización de cada origen. La licencia del código no incluye los datos que descargues.
+
+Assay conserva citas, filtra duplicados y agrupa señales por problema. Varias menciones de la misma persona no equivalen a evidencia independiente. La clasificación distingue necesidades abordables por terceros de fallos que dependen del propietario. La revisión normal se concentra en pendientes. Usa la revisión amplia cuando tengas un motivo para reconsiderar las clasificaciones automáticas.
+
+Una investigación con cita decisiva permite comparar una tarea concreta con una alternativa existente. Las URL inventadas o escritas por el modelo no cuentan como citas. Un informe provisional indica qué evidencia falta. **Registrar prueba** documenta lo que ocurrió al intentar la misma tarea, si estaba cubierta y cómo lo comprobaste. **Generar idea** necesita cumplir las condiciones mostradas en la ficha. Guardar una nota o conseguir una nota comercial alta nunca sustituye la evidencia. La pestaña Idea permite explorar hipótesis sin pagar antes de investigar. Mantén separadas las objeciones simuladas del laboratorio y las entrevistas a personas.
+
+## Viabilidad comercial
+
+Evalúa la oportunidad completa o una tarea en **Idea**. Las notas van de 0 a 5 y son más favorables cuanto mayores sean. Asigna razón, fuente y confianza a cada nota. Los pesos iniciales son 20 para gravedad, 20 para pago, 15 para ventaja, 15 para distribución, 15 para rentabilidad, 10 para viabilidad en solitario y 5 para control del riesgo. Puedes cambiarlos. Cero de peso excluye un criterio.
+
+El resultado sobre 100 multiplica la media ponderada de las notas conocidas por 20. La cobertura muestra qué proporción del peso has evaluado. La confianza global suma el peso de cada observación multiplicado por 1, 2 o 3 y divide por el peso total. A partir de 1,5 es media y a partir de 2,5 es alta. Sin evidencia el resultado queda pendiente. Una nota alta con poca cobertura exige comprobar lo que falta. Las razones y los escenarios se guardan en la ficha local y no se usan como material de los modelos.
+
+Cada escenario calcula ingresos mensuales y resta comisión por suscripción, IA por cliente, infraestructura fija y coste de captación por alta. Las altas están incluidas en el total. El umbral de equilibrio mantiene fijos el número de altas y los gastos fijos. Con margen unitario no positivo se muestra una advertencia. Son supuestos, antes de impuestos y sin valorar tu tiempo.
+
+[TrustMRR](https://trustmrr.com/) aparece como enlace externo sin parámetros ni referencia de origen. No hay integración de API, importación de datos ni extracción automática. Consulta [sus condiciones](https://trustmrr.com/terms) antes de cualquier reutilización. No copies sus datos al sistema sin autorización.
+
+## Proveedores y gastos
+
+Las credenciales del panel se guardan en `data/settings.json`. Para mantenerlas fuera de ese archivo, configura las variables del entorno. Una clave del panel ya guardada tiene prioridad para Anthropic. Los demás proveedores leen sus propias variables. Si cambias de proveedor, reinicia y verifica el estado antes de activar búsquedas. El selector de modelos del panel pertenece a Anthropic.
+
+- **Claude** admite búsqueda web nativa con citas. Los límites de una investigación pueden incluir continuaciones. Revisa la primera reserva y los cargos en Consumo.
+- **OpenAI y Google** reciben los textos necesarios para el análisis. Se presupuesta una estimación conservadora por tamaño y límite de salida. El consumo comunicado se valora a tarifa estándar, sin descuentos por caché. Los importes estimados pueden diferir de tu factura. Comprueba [OpenAI](https://developers.openai.com/api/docs/models/gpt-4.1-mini) y [Gemini](https://ai.google.dev/gemini-api/docs/pricing) antes de usar los modelos.
+- **Ollama** usa exclusivamente `http://127.0.0.1:11434/api/chat`. Instala un modelo local capaz de devolver JSON, indica su nombre exacto y arranca Ollama en el mismo equipo que Node. Desactiva las funciones de nube de Ollama si quieres mantener la inferencia local. El contenedor estándar no accede al Ollama del anfitrión. La descarga de señales sigue necesitando red.
+- Con servicios de pago asigna presupuesto por ciclo a investigación, simulación y prototipos. La programación diaria y semanal es opcional. El piloto limita la simulación y bloquea la investigación. Un coste incierto deja una reserva pendiente de conciliación. Contrasta los cargos con el proveedor antes de repetir una operación.
+- Con otro modelo principal, activar Anthropic para la web permite enviarle la consulta y las citas pertinentes. Sin él puedes analizar textos y evaluar hipótesis, pero no abrir una nueva investigación con verificación web nativa.
+
+## Operación local
+
+La aplicación no incluye autenticación multiusuario. Usa un perfil privado del sistema operativo y mantén la carpeta de datos fuera del alcance de otros usuarios. No publiques el puerto en Internet. El Compose está diseñado para enlazar solo la interfaz local. El servidor comprueba Host y Origin, por lo que ambos puertos deben coincidir. Mantén los datos en un volumen persistente, sin usar `docker compose down -v`. La imagen mínima sirve el panel sin Chromium ni OpenCLI.
+
+Para revisar automáticamente un prototipo usa la instalación de Node, instala las dependencias de desarrollo y descarga Chromium como indica el README. Si Linux restringe el navegador, configura `ASSAY_CHROME` con la ruta absoluta de un Chrome instalado que admita ejecución aislada. El recorrido comprueba un botón con la red desactivada. No sustituye una prueba con usuarios. En macOS, `npm run background:install` y `npm run background:uninstall` gestionan el arranque en tu sesión.
+
+Antes de actualizar, `npm run backup -- antes-de-actualizar` crea una copia consistente de SQLite y conserva las cinco últimas. Si elegiste otro directorio, exporta también `ASSAY_DATA_DIR` al ejecutar el comando. Para una copia completa detén el proceso y guarda el directorio de datos, prototipos y configuración en almacenamiento privado protegido. Conserva `.env` por separado. Para restaurar, con el proceso detenido, repón la carpeta completa y verifica el arranque. No ejecutes dos instancias sobre los mismos datos.
+
+## Arquitectura
+
+Node ejecuta TypeScript directamente. `src/server.ts` coordina HTTP, la simulación y las operaciones. `src/signals/` lee, agrupa y clasifica. `src/claude.ts` y `src/providers.ts` conectan los modelos y `src/budget.ts` registra reservas y liquidaciones. `src/research.ts`, `src/idea.ts` y `src/lab.ts` preparan cada etapa. `public/` contiene el panel con módulos de navegador. El cálculo de negocio de `public/economics.js` se comparte con el servidor, que valida los datos y la versión de la ficha antes de guardar.

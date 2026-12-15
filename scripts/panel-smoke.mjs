@@ -217,7 +217,11 @@ try {
       const { x, y, width, height } = node.getBoundingClientRect();
       return [x + scrollX, y + scrollY, width, height];
     }));
-    const isFocused = control => control.evaluate(node => node === document.activeElement);
+    const isFocused = async control => {
+      // A filter change may replace the rows and restore keyboard focus in the following frame.
+      await control.and(page.locator(':focus')).waitFor({state:'attached',timeout:3000});
+      return control.evaluate(node => node === document.activeElement);
+    };
     const activate = control => viewport.isMobile ? control.tap() : control.click();
     const signalsQueue = '.signal-queue';
     const signalPage = () => queuePage(signalsQueue, { first: 1 });
@@ -760,6 +764,7 @@ try {
     assert.ok(await options.locator('[data-cluster-filter="all"]').evaluate(node => node === document.activeElement), 'Fin en ' + width + '×' + height);
     await layout.keyboard.press('Escape');
     await options.waitFor({ state: 'hidden' });
+    await layout.locator('#signal-stage:focus').waitFor({timeout:3000});
     assert.ok(await stage.evaluate(node => node === document.activeElement));
     await stable();
     assert.ok(await layout.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Desbordamiento a ' + width);
