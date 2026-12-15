@@ -1,3 +1,4 @@
+import {trUI} from './language.js';
 import {conflictingTest,interviewRound} from './validation.js';
 import {caseHref} from './navigation.js';
 
@@ -55,18 +56,18 @@ export function changesSinceReview(cards){
 export function renderChanges(cards){
  if(!cards?.some(card=>card.revision))return '';
  const changes=changesSinceReview(cards);
- const note=storageFailed?'El navegador solo puede recordar las marcas mientras esta pestaña siga abierta.':'«Vista» guarda esta versión en el navegador. Si cambia, volverá a aparecer.';
- const title=changes.length?'Qué cambió · '+changes.length+' sin revisar':'Sin cambios pendientes';
+ const note=storageFailed?trUI('El navegador solo puede recordar las marcas mientras esta pestaña siga abierta.'):trUI('«Vista» guarda esta versión en el navegador. Si cambia, volverá a aparecer.');
+ const title=changes.length?`${trUI("Qué cambió ·")} `+changes.length+` ${trUI("sin revisar")}`:trUI('Sin cambios pendientes');
  const rows=changes.map(card=>{
-  const id=escapeText(card.id),step=nextStep(card);
+  const id=escapeText(card.id),step=trUI(nextStep(card));
   const pane=card.research&&card.status!=='dismissed'?'research':'signal';
-  const notice=card.newSignalsSinceDismissal>0?' · +'+Number(card.newSignalsSinceDismissal)+' tras el descarte':'';
+  const notice=card.newSignalsSinceDismissal>0?' · +'+Number(card.newSignalsSinceDismissal)+` ${trUI("tras el descarte")}`:'';
   return '<li><a href="'+caseHref(card.id,pane)+'" data-open-opportunity="'+id+'" data-view="opportunities" data-focus-key="news:'+id+'"><b>'+step+notice+'</b><span>'+escapeText(card.title)+'</span></a>'+
-   '<button class="text-button" type="button" data-mark-read="'+id+'" data-focus-key="mark-read:'+id+'" data-version="'+escapeText(card.revision)+'" aria-label="Marcar vista la versión de '+escapeText(card.title)+'">Vista</button></li>';
+   '<button class="text-button" type="button" data-mark-read="'+id+'" data-focus-key="mark-read:'+id+'" data-version="'+escapeText(card.revision)+'" aria-label="'+trUI('Marcar vista la versión de')+' '+escapeText(card.title)+'">'+trUI('Vista')+'</button></li>';
  }).join('');
  const first=changes[0];
  return '<details class="changes" data-evidence="changes"><summary data-focus-key="changes"><strong>'+title+'</strong>'+
- (first?'<span>'+nextStep(first)+' · '+escapeText(first.title)+'</span>':'')+'</summary><div>'+
+ (first?'<span>'+trUI(nextStep(first))+' · '+escapeText(first.title)+'</span>':'')+'</summary><div>'+
  '<p class="source-note">'+note+'</p>'+
  (rows?'<ul>'+rows+'</ul>':'')+'</div></details>';
 }

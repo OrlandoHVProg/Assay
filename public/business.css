@@ -24,4 +24,5 @@ dialog.business-dialog:has(> form > .dialog-body) { --dialog-size:48rem; width:m
   .business-fields label:last-child { grid-column:1/-1; }
   .business-result { position:static; }
 }
-.business-dialog [data-forecast-heading] { scroll-margin-block-start:5rem; }
+.business-dialog [data-forecast-heading] { scroll-margin-block-start:3.5rem; }
+@media(max-width:520px) { .business-dialog [data-forecast-heading] { scroll-margin-block-start:1rem; } }

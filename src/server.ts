@@ -1,3 +1,5 @@
+import { outputLanguage, systemForLanguage } from './language.ts';
+import { ENGLISH_NICHES } from './signals/english-niches.ts';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { readFile, writeFile, mkdir, chmod, stat, rm } from 'node:fs/promises';
@@ -177,7 +179,10 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   const engine = new SimulationEngine(storage, options.now ? { now: options.now } : undefined);
   // Signal tables live in the same database; their transactions never span an await, as the ledger requires.
   const signals = new SignalStore(storage.db, { now: currentTime });
-  signals.seedDefaultNiches();
+  const env = options.providerEnv ?? (options.demo ? {} : process.env);
+  const instanceLanguage = env.ASSAY_LANGUAGE === 'en' ? 'en' : 'es';
+  const language = outputLanguage(instanceLanguage);
+  signals.seedDefaultNiches(instanceLanguage === 'en' ? ENGLISH_NICHES : undefined);
   const operations = new OperationStore(storage.db, currentTime);
   const interrupted = operations.interruptRunning();
   await engine.mutate(world => {
@@ -217,7 +222,6 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     }
   });
   const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
-  const env = options.providerEnv ?? (options.demo ? {} : process.env);
   const external = providerConfig(options.providerEnv ?? (import.meta.main ? env : {}));
   const localModel = external?.provider === 'ollama' && !external.web;
   const webDisabled = Boolean(external && !external.web || env.ASSAY_WEB_PROVIDER === 'off');
@@ -256,7 +260,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   const guard = (input: Parameters<ClaudeClient['complete']>[0]) => {
     if (options.demo) throw new Error('La demo funciona sin IA.');
     if (input.webSearch && !webReady()) throw new Error('La búsqueda con citas requiere Anthropic. Revisa ASSAY_WEB_PROVIDER y ANTHROPIC_API_KEY.');
-    return input;
+    return language.current() === 'en' ? { ...input, system: systemForLanguage(input.system, 'en') } : input;
   };
   const client = options.clientFactory ? options.clientFactory(clientOptions) : {
     setModels: (life:string,research:string) => primary.setModels(life,research),
@@ -566,7 +570,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   }
 
   function taskQuoteKey(version: string, taskId: string, usd: number) {
-    return createHash('sha256').update(JSON.stringify([version, taskId, usd, settings.researchModel, settingsRevision])).digest('hex');
+    return createHash('sha256').update(JSON.stringify([version, taskId, usd, settings.researchModel, settingsRevision, language.current()])).digest('hex');
   }
 
   async function startOpportunityJob(id: string, action: OpportunityAction, automatic = false,
@@ -2214,14 +2218,19 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
         ? "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
         : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
       response.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': csp, 'Referrer-Policy': 'no-referrer', ...(url.searchParams.has('download') ? { 'Content-Disposition': 'attachment; filename="prototipo.html"' } : {}) });
-      response.end(request.method === 'HEAD' ? undefined : await readFile(file));
+      if (request.method === 'HEAD') return response.end();
+      if (publicPath === 'index.html' && instanceLanguage === 'en') {
+        return response.end((await readFile(file, 'utf8')).replace('<html lang="es"', '<html lang="en"'));
+      }
+      response.end(await readFile(file));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'No se pudo completar la petición.';
       if (!response.headersSent) json(response, 400, { error: message.slice(0, 900) });
       else response.end();
     }
   };
-  const server = createServer(handler);
+  const server = createServer((request, response) =>
+    language.run(request.headers['x-assay-language'], () => handler(request, response)));
 
   let ticking = false;
   let lastScheduleCheck = Number.NEGATIVE_INFINITY;

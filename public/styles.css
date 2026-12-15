@@ -1319,3 +1319,21 @@ dialog > form > :is(.dialog-heading, .dialog-footer) :is(.button, .icon-button) 
   .needs { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
   dialog > form { padding: var(--s-3) var(--s-4) var(--s-4); }
 }
+
+.language-switch {
+  color: var(--accion-fuerte);
+  min-height: 44px;
+  padding-inline: var(--s-2);
+  border-radius: var(--r-2);
+  font-size: .875rem;
+  font-weight: 600;
+  margin-inline-start: auto;
+}
+.language-switch:hover { background: var(--sobre); text-decoration: underline; }
+
+#system-banner:not([hidden]) { margin-block-end: var(--s-4); }
+@media (max-width: 430px) {
+  .page-head { column-gap: var(--s-1); }
+  .page-head h1 { font-size: clamp(1.5rem, 7vw, 2rem); }
+  .page-head .language-switch { padding-inline: var(--s-1); }
+}

@@ -1,27 +1,28 @@
+import {trUI} from './language.js';
 // Both the API and the panel use these rules. A missing observation never enters the denominator.
 export const factors = [
-  ['pain', 'Gravedad del problema', 20, '¿Qué ha perdido el usuario y con qué frecuencia?'],
-  ['payment', 'Disposición a pagar', 20, '¿Quién paga hoy y por qué alternativa?'],
-  ['gap', 'Ventaja frente a alternativas', 15, '¿Qué tarea sigue sin resolverse?'],
-  ['reach', 'Distribución', 15, '¿Cómo llegarías a los primeros compradores?'],
-  ['margin', 'Rentabilidad', 15, '¿Qué margen dejan los costes reales?'],
-  ['solo', 'Viabilidad en solitario', 10, '¿Puedes construirlo y mantenerlo tú?'],
-  ['risk', 'Control del riesgo', 5, '¿Puedes controlar la dependencia de terceros?'],
+  ['pain', trUI('Gravedad del problema'), 20, trUI('¿Qué ha perdido el usuario y con qué frecuencia?')],
+  ['payment', trUI('Disposición a pagar'), 20, trUI('¿Quién paga hoy y por qué alternativa?')],
+  ['gap', trUI('Ventaja frente a alternativas'), 15, trUI('¿Qué tarea sigue sin resolverse?')],
+  ['reach', trUI('Distribución'), 15, trUI('¿Cómo llegarías a los primeros compradores?')],
+  ['margin', trUI('Rentabilidad'), 15, trUI('¿Qué margen dejan los costes reales?')],
+  ['solo', trUI('Viabilidad en solitario'), 10, trUI('¿Puedes construirlo y mantenerlo tú?')],
+  ['risk', trUI('Control del riesgo'), 5, trUI('¿Puedes controlar la dependencia de terceros?')],
 ];
 export const assumptions = [
-  ['customers','Clientes de pago'], ['price','Precio mensual por cliente'], ['fee','Comisión (%)'],
-  ['hosting','Infraestructura fija al mes'], ['ai','IA mensual por cliente'],
-  ['newCustomers','Altas de pago este mes'], ['cac','Captación por alta'],
+  ['customers',trUI('Clientes de pago')], ['price',trUI('Precio mensual por cliente')], ['fee',trUI('Comisión (%)')],
+  ['hosting',trUI('Infraestructura fija al mes')], ['ai',trUI('IA mensual por cliente')],
+  ['newCustomers',trUI('Altas de pago este mes')], ['cac',trUI('Captación por alta')],
 ];
-export const scenarios = ['Prudente','Central','Optimista'];
+export const scenarios = [trUI('Prudente'),trUI('Central'),trUI('Optimista')];
 function number(value, min, max, whole = false) {
   if (!Number.isFinite(value) || value < min || value > max ||
     (whole ? !Number.isInteger(value) : Math.abs(Math.round(value * 100) - value * 100) > 0.000001))
-    throw new Error('Revisa los importes, las notas y los pesos.');
+    throw new Error(trUI('Revisa los importes, las notas y los pesos.'));
   return value;
 }
 function note(value) {
-  if (typeof value !== 'string' || value.length > 500) throw new Error('Cada nota admite hasta 500 caracteres.');
+  if (typeof value !== 'string' || value.length > 500) throw new Error(trUI('Cada nota admite hasta 500 caracteres.'));
   return value.trim();
 }
 
@@ -40,12 +41,12 @@ export function evaluateBusiness(input) {
       if (weight) missing.push(label);
       continue;
     }
-    if (!reason || !source) throw new Error(`${label} necesita una razón y una evidencia.`);
+    if (!reason || !source) throw new Error(`${label} ${trUI("necesita una razón y una evidencia.")}`);
     known += weight;
     points += weight * score;
     certainty += weight * confidence;
   }
-  if (!total) throw new Error('Asigna un peso positivo al menos a un criterio.');
+  if (!total) throw new Error(trUI('Asigna un peso positivo al menos a un criterio.'));
   const plans = scenarios.map((_, index) => {
     const plan = {};
     for (const [key] of assumptions) {
@@ -54,12 +55,12 @@ export function evaluateBusiness(input) {
       plan[key] = value == null ? null : number(value, 0, key === 'fee' ? 100 : 1000000, count);
     }
     if (plan.customers !== null && plan.newCustomers > plan.customers)
-      throw new Error('Las altas deben estar incluidas en los clientes de pago.');
+      throw new Error(trUI('Las altas deben estar incluidas en los clientes de pago.'));
     return plan;
   });
   return { ratings, plans, missing, coverage: Math.round(100 * known / total),
     score: known ? Math.round(points * 20 / known) : null,
-    confidence: !known ? 'Sin evaluar' : certainty / total >= 2.5 ? 'Alta' : certainty / total >= 1.5 ? 'Media' : 'Baja' };
+    confidence: !known ? trUI('Sin evaluar') : certainty / total >= 2.5 ? trUI('Alta') : certainty / total >= 1.5 ? trUI('Media') : trUI('Baja') };
 }
 
 export function forecast(plan) {

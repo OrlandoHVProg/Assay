@@ -1,19 +1,20 @@
+import {trUI} from './language.js';
 /** The scene is a view of the persisted world, never another simulation clock. */
 export const NEIGHBORHOOD_PLACES = Object.freeze({
- 'hogar-a': {x:-7.4,z:-4.2,label:'Hogar A',kind:'home'},
- 'hogar-b': {x:-3.6,z:-4.3,label:'Hogar B',kind:'home'},
- 'hogar-c': {x:-1.25,z:-4.25,label:'Hogar C',kind:'home'},
- 'hogar-d': {x:2.7,z:-4.4,label:'Hogar D',kind:'home'},
- 'hogar-e': {x:6.35,z:-4.0,label:'Hogar E',kind:'home'},
- 'hogar-f': {x:-7.3,z:3.4,label:'Hogar F',kind:'home'},
- 'hogar-g': {x:-3.6,z:3.45,label:'Hogar G',kind:'home'},
+ 'hogar-a': {x:-7.4,z:-4.2,label:trUI('Hogar A'),kind:'home'},
+ 'hogar-b': {x:-3.6,z:-4.3,label:trUI('Hogar B'),kind:'home'},
+ 'hogar-c': {x:-1.25,z:-4.25,label:trUI('Hogar C'),kind:'home'},
+ 'hogar-d': {x:2.7,z:-4.4,label:trUI('Hogar D'),kind:'home'},
+ 'hogar-e': {x:6.35,z:-4.0,label:trUI('Hogar E'),kind:'home'},
+ 'hogar-f': {x:-7.3,z:3.4,label:trUI('Hogar F'),kind:'home'},
+ 'hogar-g': {x:-3.6,z:3.45,label:trUI('Hogar G'),kind:'home'},
  plaza: {x:2.8,z:-1.95,label:'Plaza del Olmo',kind:'square'},
- mercado: {x:-7.35,z:-.05,label:'Mercado',kind:'market'},
+ mercado: {x:-7.35,z:-.05,label:trUI('Mercado'),kind:'market'},
  cafe: {x:2.7,z:3.5,label:'Café La Esquina',kind:'cafe'},
- cowork: {x:2.8,z:.05,label:'Espacio Compartido',kind:'work'},
+ cowork: {x:2.8,z:.05,label:trUI('Espacio Compartido'),kind:'work'},
  parque: {x:-2.4,z:-.1,label:'Parque del Río',kind:'park'},
- taller: {x:-1.15,z:3.5,label:'Taller',kind:'workshop'},
- centrocivico: {x:6.3,z:0,label:'Centro cívico',kind:'civic'},
+ taller: {x:-1.15,z:3.5,label:trUI('Taller'),kind:'workshop'},
+ centrocivico: {x:6.3,z:0,label:trUI('Centro cívico'),kind:'civic'},
 });
 
 export const RESIDENT_COLORS = ['#446e59','#bd785a','#6b7895','#a27d9d','#af934e','#548e8d','#9a684e','#75854a'];
@@ -76,13 +77,13 @@ export function neighborhoodLighting(world) {
 }
 
 const ACTION_BUBBLES = Object.freeze({
- eat:{icon:'food',label:'Comiendo'},rest:{icon:'moon',label:'Descansando'},
- web_search:{icon:'search',label:'Aprendiendo en la web'},consult:{icon:'conversation',label:'Consultando al Council'},
- work:{icon:'tool',label:'Trabajando'},talk:{icon:'conversation',label:'Conversando'},
- travel:{icon:'pin',label:'De camino'},reflect:{icon:'thinking',label:'Reflexionando'},
- note:{icon:'book',label:'Registrando una nota'},calendar:{icon:'calendar',label:'Organizando un compromiso'},
- shop:{icon:'wallet',label:'Gestionando la compra'},leisure:{icon:'sun',label:'Tiempo de ocio'},
- wait:{icon:'clock',label:'Esperando'},
+ eat:{icon:'food',label:trUI('Comiendo')},rest:{icon:'moon',label:trUI('Descansando')},
+ web_search:{icon:'search',label:trUI('Aprendiendo en la web')},consult:{icon:'conversation',label:trUI('Consultando al Council')},
+ work:{icon:'tool',label:trUI('Trabajando')},talk:{icon:'conversation',label:trUI('Conversando')},
+ travel:{icon:'pin',label:trUI('De camino')},reflect:{icon:'thinking',label:trUI('Reflexionando')},
+ note:{icon:'book',label:trUI('Registrando una nota')},calendar:{icon:'calendar',label:trUI('Organizando un compromiso')},
+ shop:{icon:'wallet',label:trUI('Gestionando la compra')},leisure:{icon:'sun',label:trUI('Tiempo de ocio')},
+ wait:{icon:'clock',label:trUI('Esperando')},
 });
 
 /** Badges describe saved actions or measured needs; they never invent private thoughts. */
@@ -91,19 +92,19 @@ export function residentVisualState(agent,simTime) {
  let bubble;
  if(action) {
   const known=ACTION_BUBBLES[action.kind];
-  bubble=known?{...known,kind:action.kind}:{icon:'activity',label:'Actividad registrada',kind:'activity'};
+  bubble=known?{...known,kind:action.kind}:{icon:'activity',label:trUI('Actividad registrada'),kind:'activity'};
  } else if(typeof agent?.energy==='number'&&agent.energy<22) {
-  bubble={icon:'energy',label:'Energía baja',kind:'need'};
+  bubble={icon:'energy',label:trUI('Energía baja'),kind:'need'};
  } else if(typeof agent?.hunger==='number'&&agent.hunger>62) {
-  bubble={icon:'food',label:'Hambre alta',kind:'need'};
+  bubble={icon:'food',label:trUI('Hambre alta'),kind:'need'};
  } else if(typeof agent?.social==='number'&&agent.social<35) {
-  bubble={icon:'people',label:'Contacto social bajo',kind:'need'};
- } else bubble={icon:'clock',label:'Disponible',kind:'wait'};
+  bubble={icon:'people',label:trUI('Contacto social bajo'),kind:'need'};
+ } else bubble={icon:'clock',label:trUI('Disponible'),kind:'wait'};
  const reflections=(Array.isArray(agent?.memories)?agent.memories:[])
   .filter(memory=>memory?.kind==='reflection'&&typeof memory.text==='string'&&memory.text.trim()
    &&Number.isFinite(memory.simTime)&&Number.isFinite(simTime)&&memory.simTime<=simTime)
   .sort((a,b)=>b.simTime-a.simTime||String(b.id).localeCompare(String(a.id)));
- if(reflections.length)bubble.detail=`Reflexión registrada: ${reflections[0].text.trim()}`;
+ if(reflections.length)bubble.detail=`${trUI("Reflexión registrada:")} ${reflections[0].text.trim()}`;
  return bubble;
 }
 
@@ -145,8 +146,8 @@ export function neighborhoodFrame(world,{interiorHouseId=null}={}) {
   const placeName=world.places?.find(place=>place.id===agent.location)?.name||start.label;
   const destinationName=traveling?(world.places?.find(place=>place.id===action.destination)?.name||destination.label):null;
   const interior=interiorResidentPosition(agent,slot,interiorHouseId);
-  return {id:String(agent.id),name:String(agent.name||'Habitante'),activity:String(agent.activity||'Disponible'),
-   location:agent.location,locationLabel:traveling?`En camino a ${destinationName}`:placeName,
+  return {id:String(agent.id),name:String(agent.name||trUI('Habitante')),activity:String(agent.activity||trUI('Disponible')),
+   location:agent.location,locationLabel:traveling?`${trUI("En camino a")} ${destinationName}`:placeName,
    kind:action?.kind||'wait',actionId:action?.id||null,traveling,progress,x,z,
    bubble:residentVisualState(agent,world.simTime),interior:Boolean(interior),y:0,...(interior||{}),
    heading:traveling?Math.atan2(destination.x-start.x,destination.z-start.z):0,

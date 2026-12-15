@@ -11,7 +11,7 @@
     "start": "node --disable-warning=ExperimentalWarning src/server.ts",
     "dev": "node --watch --disable-warning=ExperimentalWarning src/server.ts",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts",
-    "test:browser": "node --disable-warning=ExperimentalWarning scripts/panel-smoke.mjs && node --disable-warning=ExperimentalWarning scripts/signals-smoke.mjs && node --disable-warning=ExperimentalWarning scripts/opportunity-smoke.mjs && node --disable-warning=ExperimentalWarning scripts/secondary-smoke.mjs",
+    "test:browser": "node --disable-warning=ExperimentalWarning scripts/panel-smoke.mjs && node --disable-warning=ExperimentalWarning scripts/signals-smoke.mjs && node --disable-warning=ExperimentalWarning scripts/opportunity-smoke.mjs && node --disable-warning=ExperimentalWarning scripts/secondary-smoke.mjs && node scripts/language-smoke.mjs",
     "typecheck": "tsc -p .",
     "background:install": "node scripts/background.mjs install",
     "background:uninstall": "node scripts/background.mjs uninstall",

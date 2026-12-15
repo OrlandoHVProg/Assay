@@ -6,6 +6,7 @@ import * as THREE from '../public/vendor/three-0.187.0/three.module.js';
 import * as cameraHelpers from '../public/neighborhood-camera.js';
 import {buildHouseCutaway} from '../public/neighborhood-interiors.js';
 import {neighborhoodFrame, neighborhoodLighting, NEIGHBORHOOD_PLACES, residentColor, residentVisualState, interiorResidentPosition} from '../public/neighborhood-model.js';
+import {trUI} from '../public/language.js';
 import {mountNeighborhood3D} from '../public/neighborhood3d.js';
 
 const resident = (id='a')=>({id,name:`Persona ${id}`,location:'hogar-a',activity:'Comiendo',activeAction:{id:`action-${id}`,kind:'eat',startAt:0,endAt:100}});
@@ -150,7 +151,7 @@ function mountRenderProbe(){
  }
  // Keep actual Three geometries, materials, projection and the scene update path.
  // Substitute only the WebGL renderer and the DOM so the test can run without a browser.
- const context=vm.createContext({...cameraHelpers,THREE:{...THREE,WebGLRenderer:RenderProbe},NEIGHBORHOOD_PLACES,neighborhoodFrame,neighborhoodLighting,buildHouseCutaway,
+ const context=vm.createContext({trUI,...cameraHelpers,THREE:{...THREE,WebGLRenderer:RenderProbe},NEIGHBORHOOD_PLACES,neighborhoodFrame,neighborhoodLighting,buildHouseCutaway,
   icon:()=>'',performance:{now:()=>0},requestAnimationFrame:(callback:(time:number)=>void)=>frames.push(callback),cancelAnimationFrame(){},
   document:{createElement:element,hidden:false,addEventListener(){},removeEventListener(){}},addEventListener(){},removeEventListener(){},
   matchMedia:(query:string)=>query.includes('reduced-motion')?motion:null,ResizeObserver:ProbeResizeObserver});

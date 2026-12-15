@@ -1,3 +1,4 @@
+import {trUI} from './language.js';
 import * as THREE from './vendor/three-0.187.0/three.module.js';
 import {NEIGHBORHOOD_PLACES, neighborhoodFrame, neighborhoodLighting} from './neighborhood-model.js';
 import {buildHouseCutaway} from './neighborhood-interiors.js';
@@ -36,12 +37,12 @@ export function mountNeighborhood3D(host, {onResidentSelect=()=>{},onUnavailable
  const touch=globalThis.matchMedia?.('(pointer: coarse)');
  const stage=document.createElement('div');stage.className='neighborhood3d-stage';
  canvas.tabIndex=0;
- canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Vista tridimensional de Puerto Claro. Las posiciones representan ubicaciones aproximadas de la simulación.');
+ canvas.setAttribute('role','img');canvas.setAttribute('aria-label',trUI('Vista tridimensional de Puerto Claro. Las posiciones representan ubicaciones aproximadas de la simulación.'));
  const labels=document.createElement('div');labels.className='neighborhood3d-labels';
  const caption=document.createElement('p');caption.className='neighborhood3d-caption';caption.setAttribute('role','status');
  const selection=document.createElement('p');selection.className='neighborhood3d-selection';selection.hidden=true;
  stage.append(canvas,labels,caption);
- const controls=document.createElement('div');controls.className='neighborhood3d-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','Vista del barrio');
+ const controls=document.createElement('div');controls.className='neighborhood3d-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label',trUI('Vista del barrio'));
  const materials=new Map(),geometries=new Set(),residents=new Map(),placeLabels=[];
  const windowPanes=[],streetBulbs=[];
  const clicks=[];
@@ -127,7 +128,7 @@ export function mountNeighborhood3D(host, {onResidentSelect=()=>{},onUnavailable
  for(const[id,place]of Object.entries(NEIGHBORHOOD_PLACES)) {
   if(!['park','square'].includes(place.kind))building(id,place);
   const el=document.createElement(place.kind==='home'?'button':'span');el.className='neighborhood3d-place';el.textContent=place.label;
-  if(place.kind==='home'){el.type='button';el.dataset.home=id;el.setAttribute('aria-label',`Ver interior de ${place.label}`);const click=()=>focusHome(id,el);el.addEventListener('click',click);clicks.push([el,click]);}
+  if(place.kind==='home'){el.type='button';el.dataset.home=id;el.setAttribute('aria-label',`${trUI("Ver interior de")} ${place.label}`);const click=()=>focusHome(id,el);el.addEventListener('click',click);clicks.push([el,click]);}
   labels.append(el);
   placeLabels.push({id,name:String(place.label),el,position:new THREE.Vector3(place.x,.12,place.z-.98)});
  }
@@ -264,8 +265,8 @@ export function mountNeighborhood3D(host, {onResidentSelect=()=>{},onUnavailable
    renderer.shadowMap.needsUpdate=true;
    if(world)update(world,true);
   }
-  const hint=interiorHouse?`Interior ilustrativo · ${NEIGHBORHOOD_PLACES[interiorHouse].label}`
-   :zoom>1.05?touch?.matches?'Arrastra el mapa · usa + y − para el zoom':'Arrastra para mover · rueda para acercar':'';
+  const hint=interiorHouse?`${trUI("Interior ilustrativo ·")} ${NEIGHBORHOOD_PLACES[interiorHouse].label}`
+   :zoom>1.05?touch?.matches?trUI('Arrastra el mapa · usa + y − para el zoom'):trUI('Arrastra para mover · rueda para acercar'):'';
   if(caption.textContent!==hint)caption.textContent=hint;
   caption.hidden=!hint;
  }
@@ -301,8 +302,8 @@ export function mountNeighborhood3D(host, {onResidentSelect=()=>{},onUnavailable
   button.innerHTML=icon(key);
   const click=()=>{handler();orientCamera();schedule();};button.addEventListener('click',click);clicks.push([button,click]);controls.append(button);
  }
- control('Acercar','plus',()=>{zoom=Math.min(MAX_ZOOM,zoom*1.3);});control('Alejar','minus',()=>{zoom=Math.max(MIN_ZOOM,zoom/1.3);});
- control('Girar a la izquierda','arrow-left',()=>{yaw-=Math.PI/12;});control('Girar a la derecha','arrow-right',()=>{yaw+=Math.PI/12;});control('Restablecer vista','reset',resetCamera);
+ control(trUI('Acercar'),'plus',()=>{zoom=Math.min(MAX_ZOOM,zoom*1.3);});control(trUI('Alejar'),'minus',()=>{zoom=Math.max(MIN_ZOOM,zoom/1.3);});
+ control(trUI('Girar a la izquierda'),'arrow-left',()=>{yaw-=Math.PI/12;});control(trUI('Girar a la derecha'),'arrow-right',()=>{yaw+=Math.PI/12;});control(trUI('Restablecer vista'),'reset',resetCamera);
  stage.append(controls);host.classList.add('neighborhood3d-host');host.append(stage,selection);
  function hit(event){
   const rect=canvas.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);
@@ -410,7 +411,7 @@ export function mountNeighborhood3D(host, {onResidentSelect=()=>{},onUnavailable
    item.symbol.innerHTML=icon(state.bubble?.icon||'clock');
    item.el.classList.toggle('is-thinking',state.kind==='reflect');
    item.el.dataset.residentId=state.id;
-   item.el.title=`${state.name} · ${state.activity} · ${state.locationLabel}${state.bubble?.detail?` · ${state.bubble.detail}`:''}`;item.el.setAttribute('aria-label',`Ver perfil de ${state.name}. ${state.activity}. ${state.locationLabel}.`);
+   item.el.title=`${state.name} · ${state.activity} · ${state.locationLabel}${state.bubble?.detail?` · ${state.bubble.detail}`:''}`;item.el.setAttribute('aria-label',`${trUI("Ver perfil de")} ${state.name}. ${state.activity}. ${state.locationLabel}.`);
   }
   updateSelection();applyLighting();renderer.shadowMap.needsUpdate=true;orientCamera();schedule();
  }

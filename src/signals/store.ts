@@ -703,7 +703,7 @@ export class SignalStore {
    * Seeds the default niches into an empty table, once per database: an owner
    * who deletes them all does not get them back on the next start.
    */
-  seedDefaultNiches(): number {
+  seedDefaultNiches(seeds: readonly NicheSeed[] = DEFAULT_NICHES): number {
     return this.transaction(() => {
       if (this.getSetting(SEEDED_SETTING) !== null) {
         // Seeded by a version that did not record its list: if it already is the current one, say so now, so a
@@ -713,11 +713,11 @@ export class SignalStore {
       }
       const empty = Number(this.sql('SELECT COUNT(*) AS total FROM signal_niches').get()?.total ?? 0) === 0;
       if (empty) {
-        for (const niche of DEFAULT_NICHES) this.saveNiche({ ...niche });
+        for (const niche of seeds) this.saveNiche({ ...niche });
         this.setSetting(DEFAULTS_SETTING, DEFAULT_NICHES_VERSION);
       }
       this.setSetting(SEEDED_SETTING, '1');
-      return empty ? DEFAULT_NICHES.length : 0;
+      return empty ? seeds.length : 0;
     });
   }
 

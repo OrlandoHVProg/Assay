@@ -1,3 +1,4 @@
+import {trUI,appLocale,language,initializeLanguage} from './language.js';
 import {icon, mountIcons} from './icons.js';
 import {readCase,nextStep} from './decisions.js';
 import {renderBusiness,installBusiness} from './business.js';
@@ -17,23 +18,23 @@ const num = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(val
 // Amounts of the budget carry two decimals everywhere. Only Consumo, for the cost of each call and a retained
 // reservation, carries four fixed ones, so its column reads down the comma. A figure too small for its decimals is
 // never shown as zero: it is «menos de 0,0001».
-const TWO_DECIMALS = new Intl.NumberFormat('es-ES', {minimumFractionDigits:2, maximumFractionDigits:2});
+const TWO_DECIMALS = new Intl.NumberFormat(appLocale, {minimumFractionDigits:2, maximumFractionDigits:2});
 const usd = value => TWO_DECIMALS.format(num(value));
-const FOUR_DECIMALS = new Intl.NumberFormat('es-ES', {minimumFractionDigits:4, maximumFractionDigits:4});
-const RESERVATION_DECIMALS = new Intl.NumberFormat('es-ES', {minimumFractionDigits:2, maximumFractionDigits:6});
-const usdFine = value => num(value)>0&&num(value)<0.00005?'menos de <span class="num">0,0001</span>':`<span class="num">${FOUR_DECIMALS.format(num(value))}</span>`;
+const FOUR_DECIMALS = new Intl.NumberFormat(appLocale, {minimumFractionDigits:4, maximumFractionDigits:4});
+const RESERVATION_DECIMALS = new Intl.NumberFormat(appLocale, {minimumFractionDigits:2, maximumFractionDigits:6});
+const usdFine = value => num(value)>0&&num(value)<0.00005?`${trUI("menos de")} <span class="num">${FOUR_DECIMALS.format(0.0001)}</span>`:`<span class="num">${FOUR_DECIMALS.format(num(value))}</span>`;
 // An amount always goes in mono, with «USD» behind it.
 const amount = value => `<span class="num">${usd(value)}</span> USD`;
 const fineAmount = value => `${usdFine(value)} USD`;
-const INTEGER = new Intl.NumberFormat('es-ES', {useGrouping: 'always'});
+const INTEGER = new Intl.NumberFormat(appLocale, {useGrouping: 'always'});
 const integer = value => INTEGER.format(num(value));
-const CLOCK = new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'});
-const SIM_DATE = new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'short',timeZone:'Europe/Madrid'});
+const CLOCK = new Intl.DateTimeFormat(appLocale,{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'});
+const SIM_DATE = new Intl.DateTimeFormat(appLocale,{weekday:'long',day:'numeric',month:'short',timeZone:'Europe/Madrid'});
 // Every date of the panel comes from one format (formatDate, in signals-view.js): «22 nov», «22 nov, 13:56», and the year only when it is not this one.
-const dateText = (value, options) => formatDate(value, options) || 'Sin fecha';
+const dateText = (value, options) => formatDate(value, options) || trUI('Sin fecha');
 const array = value => Array.isArray(value) ? value : [];
 const initials = name => String(name || '?').trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
-const agentName = id => snapshot?.world?.agents?.find(agent => agent.id === id)?.name || 'Habitante';
+const agentName = id => snapshot?.world?.agents?.find(agent => agent.id === id)?.name || trUI('Habitante');
 let snapshot = null;
 const initialRoute=parseNavigation(location.hash);
 let currentView=initialRoute.view;
@@ -117,7 +118,7 @@ let modelCatalog = {};
 let editingSettingsRevision;
 let railMarkup = '';
 const busy = new Set();
-const headings={overview:'Resumen',residents:'Habitantes',conversations:'Actividad',signals:'Señales',niches:'Nichos',opportunities:'Oportunidades',budget:'Consumo'};
+const headings={overview:trUI('Resumen'),residents:trUI('Habitantes'),conversations:trUI('Actividad'),signals:trUI('Señales'),niches:trUI('Nichos'),opportunities:trUI('Oportunidades'),budget:trUI('Consumo')};
 // The filters survive a reload of the tab: they are kept for the session, and each one is checked against what it may hold.
 const FILTERS_KEY='assay:filters';
 let savedFilters=null;
@@ -143,23 +144,24 @@ function saveFilters(){
 /** True when the focus fell to the page: its control was removed or disabled by what just happened. */
 function focusLost(){const active=document.activeElement;return !active||active===document.body||active.isConnected===false;}
 
+initializeLanguage();
 mountIcons();
 
 async function api(path, options = {}) {
  const controller = new AbortController();
  const timeout = setTimeout(() => controller.abort(), options.long ? 180000 : 15000);
  try {
-   const headers={'Content-Type':'application/json'};
+   const headers={'Content-Type':'application/json','X-Assay-Language':language};
    if(options.validator)headers['If-None-Match']=options.validator;
    const response = await fetch(path, {method:options.method || 'GET',headers,...(options.body ? {body:JSON.stringify(options.body)} : {}),signal:controller.signal,cache:'no-store'});
    if(response.status===304&&options.includeTag)return {data:null,tag:options.validator};
    const type = response.headers.get('content-type') || '';
    const result = type.includes('json') ? await response.json() : null;
-   if (!response.ok) throw Object.assign(new Error(result?.error?.message || result?.error || result?.message || `No se pudo completar la acción (${response.status}).`),{status:response.status});
+   if (!response.ok) throw Object.assign(new Error(trUI(result?.error?.message || result?.error || result?.message) || `${trUI("No se pudo completar la acción (")}${response.status}).`),{status:response.status,originalMessage:result?.error?.message || result?.error || result?.message});
    return options.includeTag?{data:result,tag:response.headers.get('etag')}:result;
  } catch (error) {
-   if (error.name === 'AbortError') throw new Error('El servidor está tardando en responder. Puedes volver a intentarlo.');
-   if (error instanceof TypeError) throw new Error('No hay conexión con el servidor local. Comprueba que siga en marcha.');
+   if (error.name === 'AbortError') throw new Error(trUI('El servidor está tardando en responder. Puedes volver a intentarlo.'));
+   if (error instanceof TypeError) throw new Error(trUI('No hay conexión con el servidor local. Comprueba que siga en marcha.'));
    throw error;
  } finally { clearTimeout(timeout); }
 }
@@ -228,8 +230,8 @@ function refresh({force = false, reuse = false} = {}) {
  },error=>{
   if(!current())return;
   const link=$('#sync-status');link.hidden=false;
-  link.innerHTML='<span class="state-mark" data-state="off"></span><strong>Sin conexión con el servidor local</strong>';
-  if(!snapshot)$('#view-content').innerHTML=`<div class="empty-state"><h2>Sin conexión</h2><p>${esc(error.message)}</p><button class="button primary error-retry" data-action="refresh">${icon('refresh')}Volver a conectar</button></div>`;
+  link.innerHTML=`<span class="state-mark" data-state="off"></span><strong>${trUI("Sin conexión con el servidor local")}</strong>`;
+  if(!snapshot)$('#view-content').innerHTML=`<div class="empty-state"><h2>${trUI("Sin conexión")}</h2><p>${esc(error.message)}</p><button class="button primary error-retry" data-action="refresh">${icon('refresh')}${trUI("Volver a conectar")}</button></div>`;
   else if(lastPollError!==error.message)toast(error.message,true);
   lastPollError=error.message;
  }).finally(()=>{if(stateReads.get(path)===request)stateReads.delete(path);});
@@ -248,29 +250,29 @@ function claudeReady() { return Boolean(snapshot?.connection?.localModel || snap
 function claudeStatus() {
  const {connection,budget}=snapshot,pilot=budget.pilot||{};
  const label=esc(connection.providerLabel||'Claude');
- const off=reason=>({state:'off',label:label+' no disponible',reason});
- if(connection.demo)return {state:'off',label:'Demo local',reason:'Ejemplos ficticios. Sin gasto.'};
+ const off=reason=>({state:'off',label:label+` ${trUI("no disponible")}`,reason});
+ if(connection.demo)return {state:'off',label:trUI('Demo local'),reason:trUI('Ejemplos ficticios. Sin gasto.')};
  if(connection.localModel)return {state:'ok',label:'Ollama · Local',reason:''};
- if(!connection.configured)return off('Falta la clave de API.');
- if(!connection.billingConfigured)return off('Falta el ciclo de facturación.');
- if(!isCycleValid())return off('El ciclo de facturación no está vigente.');
- if(budget.blockedReason||budget.exhausted)return off(typeof budget.blockedReason==='string'&&budget.blockedReason?budget.blockedReason:'El presupuesto del ciclo está agotado.');
- if(pilot.enabled&&(pilot.exhausted||pilot.timeExhausted))return off('El piloto ha terminado.');
- if(pilot.enabled)return {state:'limited',label:label+' limitado',reason:'Piloto activo: buscar e investigar quedan bloqueados.'};
- return {state:'ok',label:label+' disponible',reason:''};
+ if(!connection.configured)return off(trUI('Falta la clave de API.'));
+ if(!connection.billingConfigured)return off(trUI('Falta el ciclo de facturación.'));
+ if(!isCycleValid())return off(trUI('El ciclo de facturación no está vigente.'));
+ if(budget.blockedReason||budget.exhausted)return off(typeof budget.blockedReason==='string'&&budget.blockedReason?budget.blockedReason:trUI('El presupuesto del ciclo está agotado.'));
+ if(pilot.enabled&&(pilot.exhausted||pilot.timeExhausted))return off(trUI('El piloto ha terminado.'));
+ if(pilot.enabled)return {state:'limited',label:label+` ${trUI("limitado")}`,reason:trUI('Piloto activo: buscar e investigar quedan bloqueados.')};
+ return {state:'ok',label:label+` ${trUI("disponible")}`,reason:''};
 }
 /** Keep the research balance and Claude status available from every screen. */
 function renderRail() {
  const {budget}=snapshot,research=budget.categories?.research,limit=num(research?.limitUsd),claude=claudeStatus();
- let occupied=0,balance='Sin presupuesto configurado';
- let deposit='<div class="deposit-head"><h2 id="deposit-title">Investigación</h2></div><p class="deposit-note">Sin presupuesto configurado</p>';
+ let occupied=0,balance=trUI('Sin presupuesto configurado');
+ let deposit=`<div class="deposit-head"><h2 id="deposit-title">${trUI("Investigación")}</h2></div><p class="deposit-note">${trUI("Sin presupuesto configurado")}</p>`;
  if(research&&limit>0){
   const spent=Math.max(0,num(research.spentUsd)),reserved=Math.max(0,num(research.reservedUsd)),free=Math.max(0,research.remainingUsd!=null?num(research.remainingUsd):limit-spent-reserved);
   const share=value=>Math.min(100,Math.round(value/limit*10000)/100);
   occupied=share(spent+reserved);
-  balance=`Gastado ${usd(spent)} USD, reservado ${usd(reserved)} USD, libre ${usd(free)} USD de ${usd(limit)} USD`;
+  balance=`${trUI("Gastado")} ${usd(spent)} ${trUI("USD, reservado")} ${usd(reserved)} ${trUI("USD, libre")} ${usd(free)} ${trUI("USD de")} ${usd(limit)} USD`;
   const renewal=isCycleValid()?formatDate(budget.cycleEnd):'';
-  deposit=`<div class="deposit-head"><h2 id="deposit-title">Investigación</h2><span>${usd(limit)} USD</span></div><div class="deposit-tank" aria-hidden="true"><span class="spent" style="width:${share(spent)}%"></span><span class="reserved" style="width:${share(reserved)}%"></span></div><dl class="deposit-figures"><div><dt>Gastado</dt><dd>${usd(spent)}</dd></div><div><dt>Reservado</dt><dd>${usd(reserved)}</dd></div><div><dt>Libre</dt><dd>${usd(free)}</dd></div></dl>${renewal?`<p class="deposit-note">Se renueva el ${esc(renewal)}</p>`:''}`;
+  deposit=`<div class="deposit-head"><h2 id="deposit-title">${trUI("Investigación")}</h2><span>${usd(limit)} USD</span></div><div class="deposit-tank" aria-hidden="true"><span class="spent" style="width:${share(spent)}%"></span><span class="reserved" style="width:${share(reserved)}%"></span></div><dl class="deposit-figures"><div><dt>${trUI("Gastado")}</dt><dd>${usd(spent)}</dd></div><div><dt>${trUI("Reservado")}</dt><dd>${usd(reserved)}</dd></div><div><dt>${trUI("Libre")}</dt><dd>${usd(free)}</dd></div></dl>${renewal?`<p class="deposit-note">${trUI("Se renueva el")} ${esc(renewal)}</p>`:''}`;
  }
  // Under the state, the reason is a caption of one sentence: it goes without its period.
  const state=`<span class="state-mark" data-state="${claude.state}"></span><strong>${claude.label}</strong>${claude.reason?`<span>${esc(claude.reason.replace(/\.$/u,''))}</span>`:''}`;
@@ -287,15 +289,15 @@ function renderBanner() {
  const {world}=snapshot,banner=$('#system-banner'),barrio=NEIGHBORHOOD_VIEWS.includes(currentView);
  if(snapshot.connection.demo){
   banner.hidden=false;
-  banner.innerHTML='<span>Demo · Datos ficticios. Los cambios se borran al salir.</span><a href="#opportunities/case/demo-turnos/idea">Evaluar un ejemplo</a>';
+  banner.innerHTML=`<span>${trUI("Demo · Datos ficticios. Los cambios se borran al salir.")}</span><a href="#opportunities/case/demo-turnos/idea">${trUI("Evaluar un ejemplo")}</a>`;
  } else if(!snapshot.connection.localModel&&!snapshot.connection.billingConfigured&&snapshot.connection.provider&&currentView==='signals'){
   banner.hidden=false;
-  banner.innerHTML='<span>Empieza por elegir un nicho. Para analizar señales, configura la IA y asigna un presupuesto.</span><button class="text-button" data-action="settings">Configurar</button>';
+  banner.innerHTML=`<span>${trUI("Empieza por elegir un nicho. Para analizar señales, configura la IA y asigna un presupuesto.")}</span><button class="text-button" data-action="settings">${trUI("Configurar")}</button>`;
  } else if (world.status === 'budget_paused') {
   banner.hidden = false;
-  banner.innerHTML = `<span>${icon('info')} ${esc(world.pauseReason || 'Simulación pausada por límite de consumo.')}</span><button class="text-button" data-action="settings" data-settings-focus="budget">Revisar presupuesto ${icon('arrow-right')}</button>`;
+  banner.innerHTML = `<span>${icon('info')} ${esc(world.pauseReason || trUI('Simulación pausada por límite de consumo.'))}</span><button class="text-button" data-action="settings" data-settings-focus="budget">${trUI("Revisar presupuesto")} ${icon('arrow-right')}</button>`;
  } else if (barrio && world.mode === 'claude' && !isCycleValid()) {
-  banner.hidden = false; banner.innerHTML = '<span>La simulación con Claude requiere un ciclo de facturación vigente.</span><button class="text-button" data-action="settings" data-settings-focus="budget">Configurar ciclo</button>';
+  banner.hidden = false; banner.innerHTML = `<span>${trUI("La simulación con Claude requiere un ciclo de facturación vigente.")}</span><button class="text-button" data-action="settings" data-settings-focus="budget">${trUI("Configurar ciclo")}</button>`;
  } else if(barrio&&world.status==='paused'&&world.pauseReason&&world.pauseReason!=='Pausa del observador'){
   banner.hidden=false;banner.innerHTML=`<span>${icon('info')} ${esc(world.pauseReason)}</span>`;
  } else {banner.hidden = true;}
@@ -311,20 +313,20 @@ function renderHeader({syncSpeed = false} = {}) {
  $('#sim-date').textContent = SIM_DATE.format(time).replace('.','');
  const started = num(world.startedAt || world.simStartedAt || system.simulationStartedAt || (world.stats.elapsedSimMinutes != null ? num(world.simTime)-num(world.stats.elapsedSimMinutes)*60000 : initialTime), initialTime);
  const day = world.day ?? world.simDay ?? (Math.max(1,Math.floor((num(world.simTime) - started)/86400000) + 1));
- $('#sim-day').textContent = `Día ${integer(day)}`;
+ $('#sim-day').textContent = `${trUI("Día")} ${integer(day)}`;
  const paused = world.status !== 'running';
  const speedSelect = $('#speed-select');
  if (syncSpeed || document.activeElement !== speedSelect) speedSelect.value = String(world.speed || 1);
  // The measured speed is only worth a word while the barrio runs and it differs from the one asked for.
  const measured = system.effectiveSpeed, asked = num(world.speed, 1);
- const real = paused ? '' : !Number.isFinite(measured) ? 'Midiendo…' : Math.abs(measured - asked) < 0.05 ? '' : `real ${new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(measured)}×`;
+ const real = paused ? '' : !Number.isFinite(measured) ? trUI('Midiendo…') : Math.abs(measured - asked) < 0.05 ? '' : `real ${new Intl.NumberFormat(appLocale,{maximumFractionDigits:1}).format(measured)}×`;
  if ($('#effective-speed').textContent !== real) $('#effective-speed').textContent = real;
- const waiting = activeClaude && !paused && (world.hasPendingDecision??Boolean(world.pendingDecision)) ? 'Esperando a Claude' : '';
+ const waiting = activeClaude && !paused && (world.hasPendingDecision??Boolean(world.pendingDecision)) ? trUI('Esperando a Claude') : '';
  const waitStatus = $('#simulation-wait');
  if (waitStatus.textContent !== waiting) waitStatus.textContent = waiting;
  $('#pause-button').dataset.action = paused ? 'resume' : 'pause';
- $('#pause-button').setAttribute('aria-label',paused ? 'Reanudar simulación' : 'Pausar simulación');
- $('#pause-button').innerHTML = `${icon(paused?'play':'pause')}<span>${paused?'Reanudar':'Pausar'}</span>`;
+ $('#pause-button').setAttribute('aria-label',paused ? trUI('Reanudar simulación') : trUI('Pausar simulación'));
+ $('#pause-button').innerHTML = `${icon(paused?'play':'pause')}<span>${paused?trUI('Reanudar'):trUI('Pausar')}</span>`;
  $('#pause-button').disabled = busy.has('control');
  speedSelect.disabled = busy.has('control');
  renderBanner();
@@ -332,7 +334,7 @@ function renderHeader({syncSpeed = false} = {}) {
 }
 
 function renderNavigation(){
- const title=currentView==='residents'&&currentSection==='households'?'Hogares':currentView==='residents'&&currentSection==='council'?'Mentores':reviewActive()?'Revisión de oportunidades':headings[currentView]||headings[HOME_VIEW];
+ const title=currentView==='residents'&&currentSection==='households'?trUI('Hogares'):currentView==='residents'&&currentSection==='council'?trUI('Mentores'):reviewActive()?trUI('Revisión de oportunidades'):headings[currentView]||headings[HOME_VIEW];
  $('#page-title').textContent=title;
  // The city, its clock and its controls belong to the simulated neighbourhood: they only show in its views.
  const barrio=NEIGHBORHOOD_VIEWS.includes(currentView);
@@ -426,8 +428,8 @@ function focusMarkOf(element,root){
 function viewStatus(){
  if(currentView==='signals')return signalsStatus(signalsData);
  if(currentView!=='opportunities')return '';
- const doing={research:'Investigación en curso',idea:'Generando la idea',lab:'Ensayo de laboratorio en curso',neighborhood:'Pregunta al barrio en curso',prototype:'Prototipo en curso'};
- return snapshot.world.opportunities.map(o=>{const state=opportunityState(o),what=state.doing?doing[state.doing]:state.reviewing?'Guardando la revisión':'';return what?`${what}: ${String(o.title||'oportunidad sin título').slice(0,120)}.`:'';}).filter(Boolean).slice(0,3).join(' ');
+ const doing={research:trUI('Investigación en curso'),idea:trUI('Generando la idea'),lab:trUI('Ensayo de laboratorio en curso'),neighborhood:trUI('Pregunta al barrio en curso'),prototype:trUI('Prototipo en curso')};
+ return snapshot.world.opportunities.map(o=>{const state=opportunityState(o),what=state.doing?doing[state.doing]:state.reviewing?trUI('Guardando la revisión'):'';return what?`${what}: ${String(o.title||trUI('oportunidad sin título')).slice(0,120)}.`:'';}).filter(Boolean).slice(0,3).join(' ');
 }
 /** Continue the reported fill from its current visible value across partial updates to the same phase. */
 function readSignalMeter(content){
@@ -482,7 +484,7 @@ function renderView() {
   }else releaseNeighborhood();
  }
  const loadingView=snapshot.view&&panelStateView(snapshot.view)!==panelStateView(currentView);
- const markup = loadingView?'<p role="status" class="panel-note">Cargando…</p>':({overview:renderOverview,residents:renderResidents,conversations:renderConversations,signals:renderSignals,niches:renderNichesPage,opportunities:reviewActive()?renderReview:renderOpportunities,budget:renderBudget}[currentView] || renderSignals)();
+ const markup = loadingView?`<p role="status" class="panel-note">${trUI("Cargando…")}</p>`:({overview:renderOverview,residents:renderResidents,conversations:renderConversations,signals:renderSignals,niches:renderNichesPage,opportunities:reviewActive()?renderReview:renderOpportunities,budget:renderBudget}[currentView] || renderSignals)();
  // Each poll would otherwise rebuild the view and drop text selection, scroll and focus.
  // What is being typed in the manual form already lives in the page: it is left out of the comparison,
  // so a poll that changes nothing else does not replace the field under the cursor.
@@ -674,7 +676,7 @@ function updateNeighborhood(){
  }
  const host=$('#neighborhood-3d');if(!host)return;
  const toggle=$('[data-action="map-mode"]');
- if(toggle)toggle.textContent=prefer2D?'Ver en 3D':neighborhoodAttempted&&!neighborhoodMount?'Reintentar 3D':'Ver en 2D';
+ if(toggle)toggle.textContent=prefer2D?trUI('Ver en 3D'):neighborhoodAttempted&&!neighborhoodMount?trUI('Reintentar 3D'):trUI('Ver en 2D');
  if(prefer2D)return;
  if(neighborhoodView){neighborhoodView.update(snapshot.world);return;}
  if(neighborhoodAttempted)return;
@@ -687,11 +689,11 @@ function updateNeighborhood(){
    neighborhoodMount=null;
    failedView?.dispose();
    const retry=$('[data-action="map-mode"]');
-   if(retry)retry.textContent='Reintentar 3D';
+   if(retry)retry.textContent=trUI('Reintentar 3D');
    visual.dataset.map='2d';
    host.hidden=true;
    const fallback=$('.neighborhood-fallback',host.parentElement);if(fallback){fallback.innerHTML=renderMap();fallback.hidden=false;}
-   const feedback=$('#scene-feedback',host.parentElement);if(feedback){feedback.hidden=false;feedback.textContent='Mapa 2D · 3D no disponible';}
+   const feedback=$('#scene-feedback',host.parentElement);if(feedback){feedback.hidden=false;feedback.textContent=trUI('Mapa 2D · 3D no disponible');}
  };
  import('./neighborhood3d.js').then(({mountNeighborhood3D})=>{
    if(neighborhoodMount!==host||!host.isConnected)return;
@@ -718,9 +720,9 @@ function unusualSource(source){
 function eventItem(event, full=false) {
  const people=full?array(event.agentIds):[],origin=unusualSource(event.source);
  const personKey=id=>typeof event.id==='string'&&event.id?` data-focus-key="event:${esc(event.id)}:${esc(id)}"`:'';
- return `<li class="activity-item"><time>${full?`<span>${esc(eventDay(event))}</span> `:''}<span class="hour">${esc(eventTime(event))}</span></time><div class="activity-text"><h3>${esc(event.title || 'Novedad en el barrio')}</h3>${event.description?`<p class="overflow-text">${esc(event.description)}</p>`:''}${people.length?`<div class="event-people">${people.map(id=>`<button class="event-person" data-resident="${esc(id)}"${personKey(id)}>${esc(agentName(id))}</button>`).join('')}</div>`:''}</div>${origin?`<span class="activity-source">${esc(origin)}</span>`:''}</li>`;
+ return `<li class="activity-item"><time>${full?`<span>${esc(eventDay(event))}</span> `:''}<span class="hour">${esc(eventTime(event))}</span></time><div class="activity-text"><h3>${esc(event.title || trUI('Novedad en el barrio'))}</h3>${event.description?`<p class="overflow-text">${esc(event.description)}</p>`:''}${people.length?`<div class="event-people">${people.map(id=>`<button class="event-person" data-resident="${esc(id)}"${personKey(id)}>${esc(agentName(id))}</button>`).join('')}</div>`:''}</div>${origin?`<span class="activity-source">${esc(origin)}</span>`:''}</li>`;
 }
-function sourceLabel(source){return ({initial:'Condición inicial',local:'Vida cotidiana',simulation:'Vida cotidiana',claude:'Claude',conversation:'Conversación',intervention:'Intervención',event:'Evento',tool:'Herramienta',research:'Investigación',system:'Sistema'})[source] || String(source).replace(/_/g,' ');}
+function sourceLabel(source){return ({initial:trUI('Condición inicial'),local:trUI('Vida cotidiana'),simulation:trUI('Vida cotidiana'),claude:'Claude',conversation:trUI('Conversación'),intervention:trUI('Intervención'),event:trUI('Evento'),tool:trUI('Herramienta'),research:trUI('Investigación'),system:trUI('Sistema')})[source] || String(source).replace(/_/g,' ');}
 function placeLabel(id) {return snapshot?.world?.places?.find(place=>place.id===id)?.name || id || 'Puerto Claro';}
 
 function renderEnvironment(world) {
@@ -728,23 +730,23 @@ function renderEnvironment(world) {
  if (!weather && !services) return '';
  const active = array(incidents).filter(item => item.startsAt <= world.simTime && world.simTime < item.endsAt);
  const weatherSummary = weather ? [weather.label, Number.isFinite(weather.temperatureC) ? `${weather.temperatureC} °C` : '',
-  Number.isFinite(weather.windKph) ? `Viento ${weather.windKph} km/h` : ''].filter(Boolean).join(' · ') : '';
- const utilities = [['electricity', 'Electricidad', 'power_outage'], ['water', 'Agua', 'water_outage']];
+  Number.isFinite(weather.windKph) ? `${trUI("Viento")} ${weather.windKph} km/h` : ''].filter(Boolean).join(' · ') : '';
+ const utilities = [['electricity', trUI('Electricidad'), 'power_outage'], ['water', trUI('Agua'), 'water_outage']];
  const utilitySummary = utilities.flatMap(([key, name, kind]) => {
   if (typeof services?.[key] !== 'boolean') return [];
-  if (services[key]) return `${name} disponible`;
+  if (services[key]) return `${name} ${trUI("disponible")}`;
   const outages = active.filter(item => item.kind === kind);
-  if (!outages.length) return `${name}: corte registrado`;
+  if (!outages.length) return `${name}${trUI(": corte registrado")}`;
   return outages.map(item => {
    const affected = array(item.affectedPlaceIds).map(placeLabel).join(', ');
-   return `${name}: corte${affected ? ` en ${affected}` : ''} hasta las ${eventTime({simTime:item.endsAt})}`;
+   return `${name}${trUI(": corte")}${affected ? ` ${trUI("en")} ${affected}` : ''} ${trUI("hasta las")} ${eventTime({simTime:item.endsAt})}`;
   });
  });
  const otherIncidents = active.filter(item => !utilities.some(([, , kind]) => item.kind === kind));
  const row = (name, values) => `<div><dt>${name}</dt><dd>${values.map(value => `<span>${esc(value)}</span>`).join('')}</dd></div>`;
- return `<section class="environment" aria-labelledby="environment-title"><div class="panel-header"><h2 id="environment-title">Clima y servicios</h2></div><dl class="runlog">
-  ${weatherSummary ? row('Clima', [weatherSummary]) : ''}${utilitySummary.length ? row('Servicios', utilitySummary) : ''}
-  ${otherIncidents.map(item => row(esc(item.title), [...array(item.affectedPlaceIds).map(placeLabel), `Hasta las ${eventTime({simTime:item.endsAt})}`])).join('')}</dl></section>`;
+ return `<section class="environment" aria-labelledby="environment-title"><div class="panel-header"><h2 id="environment-title">${trUI("Clima y servicios")}</h2></div><dl class="runlog">
+  ${weatherSummary ? row(trUI('Clima'), [weatherSummary]) : ''}${utilitySummary.length ? row(trUI('Servicios'), utilitySummary) : ''}
+  ${otherIncidents.map(item => row(esc(item.title), [...array(item.affectedPlaceIds).map(placeLabel), `${trUI("Hasta las")} ${eventTime({simTime:item.endsAt})}`])).join('')}</dl></section>`;
 }
 
 /** Resumen of the simulated neighbourhood: one line of what it is, the scene, and what is happening in it. */
@@ -758,16 +760,16 @@ function renderOverview() {
  return `<div class="barrio-workspace">
   <div class="barrio-layout">
    <section class="scene" aria-labelledby="scene-title">
-    <div class="panel-header"><h2 id="scene-title">Mapa</h2><button class="text-button" data-action="map-mode" data-focus-key="map-mode" aria-controls="neighborhood-visual">${prefer2D?'Ver en 3D':'Ver en 2D'}</button>${running?'':'<span class="live-label"><span class="status-dot" aria-hidden="true"></span>En pausa</span>'}</div>
+    <div class="panel-header"><h2 id="scene-title">${trUI("Mapa")}</h2><button class="text-button" data-action="map-mode" data-focus-key="map-mode" aria-controls="neighborhood-visual">${prefer2D?trUI('Ver en 3D'):trUI('Ver en 2D')}</button>${running?'':`<span class="live-label"><span class="status-dot" aria-hidden="true"></span>${trUI("En pausa")}</span>`}</div>
     <div class="map-wrap" id="neighborhood-visual"><div id="neighborhood-3d" class="neighborhood3d-host" hidden></div><div class="neighborhood-fallback">${renderMap()}</div><p id="scene-feedback" class="field-help scene-feedback" hidden></p></div>
-    <p class="barrio-facts">${fact('residents',figure(world.agents.length,'habitante','habitantes'))} en ${fact('households',figure(households,'hogar','hogares'))}<span aria-hidden="true"> · </span>${fact('opportunities',figure(opportunities.length,'oportunidad simulada','oportunidades simuladas'))}</p>
+    <p class="barrio-facts">${fact('residents',figure(world.agents.length,trUI('habitante'),trUI('habitantes')))} ${trUI("en")} ${fact('households',figure(households,trUI('hogar'),trUI('hogares')))}<span aria-hidden="true"> · </span>${fact('opportunities',figure(opportunities.length,trUI('oportunidad simulada'),trUI('oportunidades simuladas')))}</p>
    </section>
    <div class="barrio-side">
-    <section class="activity-card" aria-labelledby="recent-title"><div class="panel-header"><h2 id="recent-title">Actividad reciente</h2><a class="text-button" href="#conversations" data-view="conversations" data-focus-key="overview:activity" aria-label="Ver toda la actividad">Ver toda</a></div>${events.length?`<ol class="activity-list">${events.slice(0,5).map(e=>eventItem(e)).join('')}</ol>`:'<p class="section-empty">Sin actividad</p>'}</section>
+    <section class="activity-card" aria-labelledby="recent-title"><div class="panel-header"><h2 id="recent-title">${trUI("Actividad reciente")}</h2><a class="text-button" href="#conversations" data-view="conversations" data-focus-key="overview:activity" aria-label="${trUI("Ver toda la actividad")}">${trUI("Ver toda")}</a></div>${events.length?`<ol class="activity-list">${events.slice(0,5).map(e=>eventItem(e)).join('')}</ol>`:`<p class="section-empty">${trUI("Sin actividad")}</p>`}</section>
     ${renderEnvironment(world)}
    </div>
   </div>
-  <section class="resident-preview" aria-labelledby="preview-title"><div class="panel-header"><h2 id="preview-title">Habitantes</h2><a class="text-button" href="#residents" data-view="residents" data-focus-key="overview:residents">Ver todos</a></div><div class="resident-strip agent-activity-list" id="agent-activity-list">${world.agents.map(a=>`<button class="resident-mini" data-resident="${esc(a.id)}" data-focus-key="resident-mini:${esc(a.id)}">${avatar(a)}<span><strong>${esc(a.name)}</strong><small>${esc(a.activity||'Disponible')} · ${esc(placeLabel(a.location))}</small></span></button>`).join('')}</div></section>
+  <section class="resident-preview" aria-labelledby="preview-title"><div class="panel-header"><h2 id="preview-title">${trUI("Habitantes")}</h2><a class="text-button" href="#residents" data-view="residents" data-focus-key="overview:residents">${trUI("Ver todos")}</a></div><div class="resident-strip agent-activity-list" id="agent-activity-list">${world.agents.map(a=>`<button class="resident-mini" data-resident="${esc(a.id)}" data-focus-key="resident-mini:${esc(a.id)}">${avatar(a)}<span><strong>${esc(a.name)}</strong><small>${esc(a.activity||trUI('Disponible'))} · ${esc(placeLabel(a.location))}</small></span></button>`).join('')}</div></section>
  </div>`;
 }
 
@@ -776,47 +778,47 @@ function renderMap() {
  const {unpoweredPlaceIds = []} = neighborhoodLighting(snapshot.world);
  const placePower = place => unpoweredPlaceIds.includes(place) ? ' data-power="off"' : '';
  const groups = {};
- const dots = snapshot.world.agents.map((agent,i)=>{const [x,y] = places[agent.location] || [335,268];const slot=groups[agent.location]||0;groups[agent.location]=slot+1;const angle=slot*2.4;const distance=slot?16+slot*3:0;const dx=Math.cos(angle)*distance,dy=Math.sin(angle)*distance;const colors=['#517b60','#b58d73','#859562','#687e75','#a99b70'];return `<g class="map-person" tabindex="0" role="button" aria-label="Ver perfil de ${esc(agent.name)}; ${esc(placeLabel(agent.location))}" data-resident="${esc(agent.id)}" transform="translate(${x+dx} ${y+dy})"><circle r="14"/><circle r="9" fill="${colors[i%colors.length]}"/><text y=".4">${esc(initials(agent.name).slice(0,1))}</text></g>`;}).join('');
- return `<svg class="neighborhood-map" viewBox="0 0 680 410" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Vista ilustrada de Puerto Claro. Las posiciones de los habitantes son aproximadas."><defs><pattern id="map-grain" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="3" cy="5" r=".55" fill="#a1ad8b" opacity=".13"/><circle cx="13" cy="14" r=".5" fill="#a1ad8b" opacity=".13"/></pattern><pattern id="park-lines" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M0 0v8" stroke="#c1d0ab" stroke-width=".8" opacity=".25"/></pattern></defs><g class="map-terrain"><rect width="680" height="410" fill="#eff0e4"/><rect width="680" height="410" fill="url(#map-grain)"/><path d="M677 39C599 89 641 166 605 231S565 285 603 346s31 81 11 98" fill="none" stroke="#d6e3dd" stroke-width="65"/><path d="M677 39C599 89 641 166 605 231S565 285 603 346s31 81 11 98" fill="none" stroke="#b8d0c8" stroke-width="35"/><path d="M677 39C599 89 641 166 605 231S565 285 603 346s31 81 11 98" fill="none" stroke="#d7e6df" stroke-width="2" stroke-dasharray="5 12"/><path d="M-20 163 711 163M-20 268H690M159-20V440M378-20V440M539-20V440" fill="none" stroke="#e3e5d7" stroke-width="29"/><path d="M-20 163H711M-20 268H690M159-20V440M378-20V440M539-20V440" fill="none" stroke="#faf9ef" stroke-width="22"/><path d="M-20 163H711M-20 268H690M159-20V440M378-20V440M539-20V440" fill="none" stroke="#e7e8da" stroke-width="1" stroke-dasharray="4 7"/><rect x="184" y="190" width="165" height="53" rx="15" fill="#d8e2c5" stroke="#cbd8b7"/><rect x="185" y="191" width="163" height="51" rx="14" fill="url(#park-lines)"/><path d="M205 218c31-13 63 14 116-7" stroke="#eaf0d8" stroke-width="8" fill="none"/><circle cx="271" cy="218" r="10" fill="#c5d6b0" stroke="#e6edd5" stroke-width="4"/><g fill="#acbf94" stroke="#9db186" stroke-width=".7"><circle cx="199" cy="199" r="10"/><circle cx="219" cy="201" r="8"/><circle cx="335" cy="227" r="8"/><circle cx="322" cy="232" r="9"/><circle cx="288" cy="198" r="7"/></g><g class="map-building"><rect x="51" y="68" width="70" height="58" rx="5"/><rect x="64" y="68" width="44" height="5" rx="1" fill="#d1c7b2" stroke="none"/><rect class="map-window"${placePower('hogar-a')} x="52" y="88" width="68" height="1" fill="#d5cbb6" stroke="none"/><rect x="192" y="52" width="62" height="79" rx="5"/><rect class="map-window"${placePower('hogar-b')} x="206" y="64" width="34" height="15" rx="2" fill="#e0d5bd" stroke="#cfc4ad"/><rect x="282" y="64" width="56" height="67" rx="5"/><rect class="map-window"${placePower('hogar-c')} x="295" y="79" width="30" height="36" rx="2" fill="#e0d5bd" stroke="#cfc4ad"/><rect x="410" y="54" width="90" height="63" rx="6"/><rect class="map-window"${placePower('hogar-d')} x="428" y="69" width="53" height="32" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="45" y="192" width="80" height="47" rx="5"/><rect class="map-window"${placePower('mercado')} x="60" y="202" width="50" height="27" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="403" y="191" width="103" height="51" rx="5"/><rect class="map-window"${placePower('cowork')} x="418" y="203" width="72" height="26" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="52" y="297" width="69" height="65" rx="5"/><rect class="map-window"${placePower('hogar-f')} x="64" y="307" width="45" height="45" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="191" y="297" width="67" height="63" rx="5"/><rect class="map-window"${placePower('hogar-g')} x="204" y="310" width="41" height="36" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="282" y="311" width="59" height="49" rx="5"/><rect class="map-window"${placePower('taller')} x="295" y="321" width="33" height="29" rx="2" fill="#ded4be" stroke="#cfc4ad"/></g><g class="map-building-pink"><rect x="566" y="71" width="39" height="67" rx="5"/><rect class="map-window"${placePower('hogar-e')} x="576" y="90" width="19" height="18" rx="2" fill="#e0d5bd"/><rect x="412" y="294" width="90" height="65" rx="6"/><rect class="map-window"${placePower('cafe')} x="428" y="307" width="57" height="38" rx="2" fill="#e0ccbe"/><rect x="565" y="189" width="31" height="48" rx="4"/><rect class="map-window"${placePower('centrocivico')} x="572" y="201" width="17" height="15" rx="2" fill="#e0d5bd"/></g><g fill="#9caf86" stroke="#8f9f7c" stroke-width=".7"><circle cx="41" cy="48" r="10"/><circle cx="128" cy="57" r="8"/><circle cx="41" cy="139" r="8"/><circle cx="134" cy="210" r="7"/><circle cx="355" cy="49" r="8"/><circle cx="354" cy="131" r="7"/><circle cx="513" cy="42" r="9"/><circle cx="514" cy="133" r="7"/><circle cx="414" cy="133" r="8"/><circle cx="351" cy="285" r="7"/><circle cx="511" cy="377" r="8"/><circle cx="44" cy="378" r="8"/><circle cx="131" cy="378" r="8"/><circle cx="349" cy="378" r="9"/><circle cx="193" cy="374" r="7"/><circle cx="562" cy="382" r="8"/></g><path d="M550 264h77" stroke="#d8d4bf" stroke-width="22"/><path d="M550 264h77" stroke="#f9f5e7" stroke-width="15"/><path d="M550 254h77m-77 20h77" stroke="#b9bda6" stroke-width="1.5"/><rect class="map-rain" width="680" height="410"/><rect class="map-dusk" width="680" height="410"/><rect class="map-night" width="680" height="410"/></g><g aria-hidden="true"><circle class="map-lamp"${placePower('parque')} cx="161" cy="150" r="2"/><circle class="map-lamp"${placePower('plaza')} cx="378" cy="175" r="2"/><circle class="map-lamp"${placePower('plaza')} cx="541" cy="150" r="2"/><circle class="map-lamp"${placePower('parque')} cx="160" cy="281" r="2"/><circle class="map-lamp"${placePower('parque')} cx="377" cy="280" r="2"/></g><g fill="#bfcaaa"><rect x="233" y="145" width="15" height="4" rx="1"/><rect x="304" y="145" width="15" height="4" rx="1"/><rect x="360" y="200" width="4" height="14" rx="1"/><rect x="392" y="308" width="4" height="14" rx="1"/></g><g class="map-place-labels" fill="#959e86" font-size="10"><text x="236" y="254">Parque del Río</text><text x="410" y="183">Plaza del Olmo</text><text x="182" y="154">Calle de la Luz</text></g>${dots}</svg><p class="field-help map-note">Ubicaciones aproximadas</p>`;
+ const dots = snapshot.world.agents.map((agent,i)=>{const [x,y] = places[agent.location] || [335,268];const slot=groups[agent.location]||0;groups[agent.location]=slot+1;const angle=slot*2.4;const distance=slot?16+slot*3:0;const dx=Math.cos(angle)*distance,dy=Math.sin(angle)*distance;const colors=['#517b60','#b58d73','#859562','#687e75','#a99b70'];return `<g class="map-person" tabindex="0" role="button" aria-label="${trUI("Ver perfil de")} ${esc(agent.name)}; ${esc(placeLabel(agent.location))}" data-resident="${esc(agent.id)}" transform="translate(${x+dx} ${y+dy})"><circle r="14"/><circle r="9" fill="${colors[i%colors.length]}"/><text y=".4">${esc(initials(agent.name).slice(0,1))}</text></g>`;}).join('');
+ return `<svg class="neighborhood-map" viewBox="0 0 680 410" preserveAspectRatio="xMidYMid slice" role="group" aria-label="${trUI("Vista ilustrada de Puerto Claro. Las posiciones de los habitantes son aproximadas.")}"><defs><pattern id="map-grain" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="3" cy="5" r=".55" fill="#a1ad8b" opacity=".13"/><circle cx="13" cy="14" r=".5" fill="#a1ad8b" opacity=".13"/></pattern><pattern id="park-lines" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M0 0v8" stroke="#c1d0ab" stroke-width=".8" opacity=".25"/></pattern></defs><g class="map-terrain"><rect width="680" height="410" fill="#eff0e4"/><rect width="680" height="410" fill="url(#map-grain)"/><path d="M677 39C599 89 641 166 605 231S565 285 603 346s31 81 11 98" fill="none" stroke="#d6e3dd" stroke-width="65"/><path d="M677 39C599 89 641 166 605 231S565 285 603 346s31 81 11 98" fill="none" stroke="#b8d0c8" stroke-width="35"/><path d="M677 39C599 89 641 166 605 231S565 285 603 346s31 81 11 98" fill="none" stroke="#d7e6df" stroke-width="2" stroke-dasharray="5 12"/><path d="M-20 163 711 163M-20 268H690M159-20V440M378-20V440M539-20V440" fill="none" stroke="#e3e5d7" stroke-width="29"/><path d="M-20 163H711M-20 268H690M159-20V440M378-20V440M539-20V440" fill="none" stroke="#faf9ef" stroke-width="22"/><path d="M-20 163H711M-20 268H690M159-20V440M378-20V440M539-20V440" fill="none" stroke="#e7e8da" stroke-width="1" stroke-dasharray="4 7"/><rect x="184" y="190" width="165" height="53" rx="15" fill="#d8e2c5" stroke="#cbd8b7"/><rect x="185" y="191" width="163" height="51" rx="14" fill="url(#park-lines)"/><path d="M205 218c31-13 63 14 116-7" stroke="#eaf0d8" stroke-width="8" fill="none"/><circle cx="271" cy="218" r="10" fill="#c5d6b0" stroke="#e6edd5" stroke-width="4"/><g fill="#acbf94" stroke="#9db186" stroke-width=".7"><circle cx="199" cy="199" r="10"/><circle cx="219" cy="201" r="8"/><circle cx="335" cy="227" r="8"/><circle cx="322" cy="232" r="9"/><circle cx="288" cy="198" r="7"/></g><g class="map-building"><rect x="51" y="68" width="70" height="58" rx="5"/><rect x="64" y="68" width="44" height="5" rx="1" fill="#d1c7b2" stroke="none"/><rect class="map-window"${placePower('hogar-a')} x="52" y="88" width="68" height="1" fill="#d5cbb6" stroke="none"/><rect x="192" y="52" width="62" height="79" rx="5"/><rect class="map-window"${placePower('hogar-b')} x="206" y="64" width="34" height="15" rx="2" fill="#e0d5bd" stroke="#cfc4ad"/><rect x="282" y="64" width="56" height="67" rx="5"/><rect class="map-window"${placePower('hogar-c')} x="295" y="79" width="30" height="36" rx="2" fill="#e0d5bd" stroke="#cfc4ad"/><rect x="410" y="54" width="90" height="63" rx="6"/><rect class="map-window"${placePower('hogar-d')} x="428" y="69" width="53" height="32" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="45" y="192" width="80" height="47" rx="5"/><rect class="map-window"${placePower('mercado')} x="60" y="202" width="50" height="27" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="403" y="191" width="103" height="51" rx="5"/><rect class="map-window"${placePower('cowork')} x="418" y="203" width="72" height="26" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="52" y="297" width="69" height="65" rx="5"/><rect class="map-window"${placePower('hogar-f')} x="64" y="307" width="45" height="45" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="191" y="297" width="67" height="63" rx="5"/><rect class="map-window"${placePower('hogar-g')} x="204" y="310" width="41" height="36" rx="2" fill="#ded4be" stroke="#cfc4ad"/><rect x="282" y="311" width="59" height="49" rx="5"/><rect class="map-window"${placePower('taller')} x="295" y="321" width="33" height="29" rx="2" fill="#ded4be" stroke="#cfc4ad"/></g><g class="map-building-pink"><rect x="566" y="71" width="39" height="67" rx="5"/><rect class="map-window"${placePower('hogar-e')} x="576" y="90" width="19" height="18" rx="2" fill="#e0d5bd"/><rect x="412" y="294" width="90" height="65" rx="6"/><rect class="map-window"${placePower('cafe')} x="428" y="307" width="57" height="38" rx="2" fill="#e0ccbe"/><rect x="565" y="189" width="31" height="48" rx="4"/><rect class="map-window"${placePower('centrocivico')} x="572" y="201" width="17" height="15" rx="2" fill="#e0d5bd"/></g><g fill="#9caf86" stroke="#8f9f7c" stroke-width=".7"><circle cx="41" cy="48" r="10"/><circle cx="128" cy="57" r="8"/><circle cx="41" cy="139" r="8"/><circle cx="134" cy="210" r="7"/><circle cx="355" cy="49" r="8"/><circle cx="354" cy="131" r="7"/><circle cx="513" cy="42" r="9"/><circle cx="514" cy="133" r="7"/><circle cx="414" cy="133" r="8"/><circle cx="351" cy="285" r="7"/><circle cx="511" cy="377" r="8"/><circle cx="44" cy="378" r="8"/><circle cx="131" cy="378" r="8"/><circle cx="349" cy="378" r="9"/><circle cx="193" cy="374" r="7"/><circle cx="562" cy="382" r="8"/></g><path d="M550 264h77" stroke="#d8d4bf" stroke-width="22"/><path d="M550 264h77" stroke="#f9f5e7" stroke-width="15"/><path d="M550 254h77m-77 20h77" stroke="#b9bda6" stroke-width="1.5"/><rect class="map-rain" width="680" height="410"/><rect class="map-dusk" width="680" height="410"/><rect class="map-night" width="680" height="410"/></g><g aria-hidden="true"><circle class="map-lamp"${placePower('parque')} cx="161" cy="150" r="2"/><circle class="map-lamp"${placePower('plaza')} cx="378" cy="175" r="2"/><circle class="map-lamp"${placePower('plaza')} cx="541" cy="150" r="2"/><circle class="map-lamp"${placePower('parque')} cx="160" cy="281" r="2"/><circle class="map-lamp"${placePower('parque')} cx="377" cy="280" r="2"/></g><g fill="#bfcaaa"><rect x="233" y="145" width="15" height="4" rx="1"/><rect x="304" y="145" width="15" height="4" rx="1"/><rect x="360" y="200" width="4" height="14" rx="1"/><rect x="392" y="308" width="4" height="14" rx="1"/></g><g class="map-place-labels" fill="#959e86" font-size="10"><text x="236" y="254">Parque del Río</text><text x="410" y="183">Plaza del Olmo</text><text x="182" y="154">Calle de la Luz</text></g>${dots}</svg><p class="field-help map-note">${trUI("Ubicaciones aproximadas")}</p>`;
 }
 
-function residentRow(a){return `<li><button class="resident-row" data-resident="${esc(a.id)}" data-focus-key="resident:${esc(a.id)}">${avatar(a)}<span class="resident-who"><strong>${esc(a.name)}</strong><small>${esc([a.age?`${a.age} años`:'',a.occupation||''].filter(Boolean).join(' · '))}</small></span><span class="resident-now">${esc(a.activity||'Disponible')}<small>${esc(placeLabel(a.location))}</small></span><span class="resident-interests">${esc(array(a.interests).slice(0,3).join(' · '))}</span><span class="row-chevron" aria-hidden="true">${icon('chevron')}</span></button></li>`;}
+function residentRow(a){return `<li><button class="resident-row" data-resident="${esc(a.id)}" data-focus-key="resident:${esc(a.id)}">${avatar(a)}<span class="resident-who"><strong>${esc(a.name)}</strong><small>${esc([a.age?`${a.age} ${trUI("años")}`:'',a.occupation||''].filter(Boolean).join(' · '))}</small></span><span class="resident-now">${esc(a.activity||trUI('Disponible'))}<small>${esc(placeLabel(a.location))}</small></span><span class="resident-interests">${esc(array(a.interests).slice(0,3).join(' · '))}</span><span class="row-chevron" aria-hidden="true">${icon('chevron')}</span></button></li>`;}
 function renderResidents(){
  if(currentSection==='council')return `<div class="barrio-workspace">${renderCouncil()}</div>`;
  const agents=snapshot.world.agents.filter(a=>mesaText([a.name,a.occupation,...array(a.interests)].join(' ')).includes(mesaText(residentQuery.trim())));
- const toolbar=`<div class="table-bar resident-finder"><label class="inline-field search-field" for="resident-search"><span class="sr-only">Buscar habitantes</span><input id="resident-search" type="search" data-focus-key="resident-search" value="${esc(residentQuery)}" placeholder="Nombre, oficio o interés" autocomplete="off"></label></div>`;
- const none=`<p class="section-empty not-found">Nadie coincide con «${esc(residentQuery)}»</p>`;
+ const toolbar=`<div class="table-bar resident-finder"><label class="inline-field search-field" for="resident-search"><span class="sr-only">${trUI("Buscar habitantes")}</span><input id="resident-search" type="search" data-focus-key="resident-search" value="${esc(residentQuery)}" placeholder="${trUI("Nombre, oficio o interés")}" autocomplete="off"></label></div>`;
+ const none=`<p class="section-empty not-found">${trUI("Nadie coincide con «")}${esc(residentQuery)}»</p>`;
  if(!agents.length)return `<div class="barrio-workspace">${toolbar}${none}</div>`;
  const rows=currentSection==='households'
-  ? `<div class="households-grid">${householdGroups(agents).map(group=>`<section class="household-group"><h2>${group.id===null?'Sin hogar asignado':`Hogar ${esc(group.id)}`}</h2><ul>${group.members.map(a=>`<li><button class="household-member" data-resident="${esc(a.id)}" data-focus-key="household:${esc(a.id)}">${avatar(a)}<span><strong>${esc(a.name)}</strong><small>${esc(a.activity||'Disponible')} · ${esc(placeLabel(a.location))}</small></span><span class="row-chevron" aria-hidden="true">${icon('chevron')}</span></button></li>`).join('')}</ul></section>`).join('')}</div>`
-  : `<h2 class="sr-only">Personas</h2><div class="resident-head" aria-hidden="true"><span></span><span>Habitante</span><span>Ahora</span><span>Intereses</span><span></span></div><ol class="resident-rows">${agents.map(residentRow).join('')}</ol>`;
+  ? `<div class="households-grid">${householdGroups(agents).map(group=>`<section class="household-group"><h2>${group.id===null?trUI('Sin hogar asignado'):`${trUI("Hogar")} ${esc(group.id)}`}</h2><ul>${group.members.map(a=>`<li><button class="household-member" data-resident="${esc(a.id)}" data-focus-key="household:${esc(a.id)}">${avatar(a)}<span><strong>${esc(a.name)}</strong><small>${esc(a.activity||trUI('Disponible'))} · ${esc(placeLabel(a.location))}</small></span><span class="row-chevron" aria-hidden="true">${icon('chevron')}</span></button></li>`).join('')}</ul></section>`).join('')}</div>`
+  : `<h2 class="sr-only">${trUI("Personas")}</h2><div class="resident-head" aria-hidden="true"><span></span><span>${trUI("Habitante")}</span><span>${trUI("Ahora")}</span><span>${trUI("Intereses")}</span><span></span></div><ol class="resident-rows">${agents.map(residentRow).join('')}</ol>`;
  return `<div class="barrio-workspace">${toolbar}${rows}</div>`;
 }
 
 function renderCouncil(){
  const mentors=array(snapshot.world.councilMentors);
- if(!mentors.length)return '<p class="section-empty">Sin mentores</p>';
- return `<section class="council-section" aria-label="Mentores"><p class="panel-note">Mentores ficticios. Consultas con cargo a Vida diaria.</p><ul class="council-list">${mentors.map(m=>`<li class="council-mentor"><h2>${esc(m.name)}</h2><p>${esc(m.role)}</p><details class="fold" data-evidence="mentor:${esc(m.id)}"><summary data-focus-key="mentor:${esc(m.id)}">Método y límites${icon('chevron')}</summary><p>${esc(m.inspiration)}</p><p>${esc(m.method)}</p><ul>${array(m.biases).map(b=>`<li>${esc(b)}</li>`).join('')}</ul></details></li>`).join('')}</ul></section>`;
+ if(!mentors.length)return `<p class="section-empty">${trUI("Sin mentores")}</p>`;
+ return `<section class="council-section" aria-label="${trUI("Mentores")}"><p class="panel-note">${trUI("Mentores ficticios. Consultas con cargo a Vida diaria.")}</p><ul class="council-list">${mentors.map(m=>`<li class="council-mentor"><h2>${esc(m.name)}</h2><p>${esc(m.role)}</p><details class="fold" data-evidence="mentor:${esc(m.id)}"><summary data-focus-key="mentor:${esc(m.id)}">${trUI("Método y límites")}${icon('chevron')}</summary><p>${esc(m.inspiration)}</p><p>${esc(m.method)}</p><ul>${array(m.biases).map(b=>`<li>${esc(b)}</li>`).join('')}</ul></details></li>`).join('')}</ul></section>`;
 }
 function renderLearning(agent){
  const knowledge=array(agent.knowledge).slice(-8).reverse();
  const enabled=snapshot.world.capabilities?.publicWebSearch&&snapshot.connection.configured;
- return `<section class="drawer-section"><h3>Búsquedas y consejos</h3>${knowledge.length&&!enabled?'<p class="field-help">Las nuevas consultas requieren Claude.</p>':''}${knowledge.length?knowledge.map(k=>`<article class="learning-entry"><h4>${k.kind==='consult'?esc(snapshot.world.councilMentors?.find(m=>m.id===k.mentorId)?.name||'Consejo registrado'):'Búsqueda web'}</h4><p class="learning-query">${esc(k.query)}</p><p class="overflow-text">${esc(k.summary)}</p>${array(k.sources).filter(source=>safeURL(source.url)).length?`<ul class="source-list">${k.sources.filter(source=>safeURL(source.url)).map(source=>`<li><a href="${esc(safeURL(source.url))}" target="_blank" rel="noopener noreferrer">${esc(source.title||new URL(source.url).hostname)}${icon('external')}</a></li>`).join('')}</ul>`:''}<small>${esc(dateText(k.simTime))} · ${k.kind==='consult'?'Consejo ficticio':k.confidence==='unverified'?'Sin fuentes comprobadas':'Fuentes consultadas'}</small></article>`).join(''):`<p class="drawer-empty">${enabled?'Sin búsquedas ni consejos.':'Requiere Claude.'}</p>`}</section>`;
+ return `<section class="drawer-section"><h3>${trUI("Búsquedas y consejos")}</h3>${knowledge.length&&!enabled?`<p class="field-help">${trUI("Las nuevas consultas requieren Claude.")}</p>`:''}${knowledge.length?knowledge.map(k=>`<article class="learning-entry"><h4>${k.kind==='consult'?esc(snapshot.world.councilMentors?.find(m=>m.id===k.mentorId)?.name||trUI('Consejo registrado')):trUI('Búsqueda web')}</h4><p class="learning-query">${esc(k.query)}</p><p class="overflow-text">${esc(k.summary)}</p>${array(k.sources).filter(source=>safeURL(source.url)).length?`<ul class="source-list">${k.sources.filter(source=>safeURL(source.url)).map(source=>`<li><a href="${esc(safeURL(source.url))}" target="_blank" rel="noopener noreferrer">${esc(source.title||new URL(source.url).hostname)}${icon('external')}</a></li>`).join('')}</ul>`:''}<small>${esc(dateText(k.simTime))} · ${k.kind==='consult'?trUI('Consejo ficticio'):k.confidence==='unverified'?trUI('Sin fuentes comprobadas'):trUI('Fuentes consultadas')}</small></article>`).join(''):`<p class="drawer-empty">${enabled?trUI('Sin búsquedas ni consejos.'):trUI('Requiere Claude.')}</p>`}</section>`;
 }
 
 function renderResidentTools(agent) {
  const world=residentDetail?.agent?.id===agent.id?{...snapshot.world,events:residentDetail.events}:snapshot.world;
  const {used, known, discovered} = residentToolSummary(world, agent);
- return `<section class="drawer-section"><h3>Herramientas y apps</h3>
-  ${used.length ? `<div class="learning-entry"><h4>Usadas</h4><ul class="drawer-list">${used.map(({tool, count, lastUse, excerpt}) => `<li><div><strong>${esc(tool.name)}</strong>
+ return `<section class="drawer-section"><h3>${trUI("Herramientas y apps")}</h3>
+  ${used.length ? `<div class="learning-entry"><h4>${trUI("Usadas")}</h4><ul class="drawer-list">${used.map(({tool, count, lastUse, excerpt}) => `<li><div><strong>${esc(tool.name)}</strong>
     <p class="overflow-text">${esc(lastUse.description || tool.description)}</p>
     ${excerpt ? `<p class="overflow-text">«${esc(excerpt)}»</p>` : ''}
-    <small>${integer(count)} ${count === 1 ? 'uso' : 'usos'} · ${esc(dateText(lastUse.simTime))}</small></div></li>`).join('')}</ul></div>` : ''}
-  ${known.length ? `<div class="learning-entry"><h4>Conocidas sin uso</h4><ul class="drawer-list">${known.map(tool => `<li><div><strong>${esc(tool.name)}</strong>${tool.description ? `<p>${esc(tool.description)}</p>` : ''}</div></li>`).join('')}</ul></div>` : ''}
-  ${discovered.length ? `<div class="learning-entry"><h4>Encontradas en la web</h4><ul class="drawer-list">${discovered.map(({product, source, query}) => `<li><div><strong>${esc(product.name)}</strong>
-   ${query ? `<p>Búsqueda: ${esc(query)}</p>` : ''}
+    <small>${integer(count)} ${count === 1 ? trUI('uso') : trUI('usos')} · ${esc(dateText(lastUse.simTime))}</small></div></li>`).join('')}</ul></div>` : ''}
+  ${known.length ? `<div class="learning-entry"><h4>${trUI("Conocidas sin uso")}</h4><ul class="drawer-list">${known.map(tool => `<li><div><strong>${esc(tool.name)}</strong>${tool.description ? `<p>${esc(tool.description)}</p>` : ''}</div></li>`).join('')}</ul></div>` : ''}
+  ${discovered.length ? `<div class="learning-entry"><h4>${trUI("Encontradas en la web")}</h4><ul class="drawer-list">${discovered.map(({product, source, query}) => `<li><div><strong>${esc(product.name)}</strong>
+   ${query ? `<p>${trUI("Búsqueda:")} ${esc(query)}</p>` : ''}
    <ul class="source-list"><li><a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.title)} ${icon('external')}</a></li></ul></div></li>`).join('')}</ul></div>` : ''}
-  ${used.length||known.length||discovered.length?'':'<p class="drawer-empty">Sin herramientas registradas.</p>'}
+  ${used.length||known.length||discovered.length?'':`<p class="drawer-empty">${trUI("Sin herramientas registradas.")}</p>`}
  </section>`;
 }
 
@@ -865,16 +867,16 @@ function renderConversations(){
   if(currentSection==='days')shown=days.find(day=>day.date===activityDate)?.events||[];
  }
  const tab=(section,label,active)=>`<a class="filter-pill ${active?'active':''}" href="${navigationHref('conversations',section)}" data-view="conversations"${section==='all'?'':` data-section="${section}"`} data-focus-key="activity-tab:${section}"${active?' aria-current="page"':''}>${label}</a>`;
- const tabs=`<nav class="filter-pills" aria-label="Vista de actividad">${tab('all','Toda',currentSection==='all')}${tab('days','Días',currentSection==='days')}${tab('talks','Conversaciones',currentSection==='talks')}</nav>`;
+ const tabs=`<nav class="filter-pills" aria-label="${trUI("Vista de actividad")}">${tab('all',trUI('Toda'),currentSection==='all')}${tab('days',trUI('Días'),currentSection==='days')}${tab('talks',trUI('Conversaciones'),currentSection==='talks')}</nav>`;
  const next=feed?.next??Math.min(ACTIVITY_PAGE_SIZE,shown.length-activityLimit);
  const refresh=feed?.version&&feed.version!==version&&!feed.pending&&!feed.error;
- const more=feed?.error?'Reintentar':next>0?`Ver ${integer(next)} anteriores`:'';
+ const more=feed?.error?trUI('Reintentar'):next>0?`${trUI("Ver")} ${integer(next)} ${trUI("anteriores")}`:'';
  return `<div class="barrio-workspace">
-  <div class="table-bar activity-filter">${tabs}${currentSection==='days'&&days.length?`<div class="inline-field day-select"><label for="activity-day">Fecha</label><select id="activity-day" data-focus-key="activity-day">${days.map(day=>`<option value="${day.date}" ${day.date===activityDate?'selected':''}>${esc(dateText(`${day.date}T12:00:00Z`))}</option>`).join('')}</select></div>`:''}</div>
-  ${refresh?'<button class="button small" data-action="activity-refresh" data-focus-key="activity:refresh">Ver actividad nueva</button>':''}
-  <h2 class="sr-only">Registro</h2>${shown.length?`<ol class="activity-list full-timeline">${(feed?shown:shown.slice(0,activityLimit)).map(e=>eventItem(e,true)).join('')}</ol>`:feed?.pending||feed?.error?'':`<p class="section-empty">${opportunityFilter==='conversations'?'Sin conversaciones':'Sin actividad'}</p>`}
+  <div class="table-bar activity-filter">${tabs}${currentSection==='days'&&days.length?`<div class="inline-field day-select"><label for="activity-day">${trUI("Fecha")}</label><select id="activity-day" data-focus-key="activity-day">${days.map(day=>`<option value="${day.date}" ${day.date===activityDate?'selected':''}>${esc(dateText(`${day.date}T12:00:00Z`))}</option>`).join('')}</select></div>`:''}</div>
+  ${refresh?`<button class="button small" data-action="activity-refresh" data-focus-key="activity:refresh">${trUI("Ver actividad nueva")}</button>`:''}
+  <h2 class="sr-only">${trUI("Registro")}</h2>${shown.length?`<ol class="activity-list full-timeline">${(feed?shown:shown.slice(0,activityLimit)).map(e=>eventItem(e,true)).join('')}</ol>`:feed?.pending||feed?.error?'':`<p class="section-empty">${opportunityFilter==='conversations'?trUI('Sin conversaciones'):trUI('Sin actividad')}</p>`}
   ${feed?.error?`<p role="alert" class="form-error">${esc(feed.error)}</p>`:''}
-  ${feed?.pending?'<p role="status">Cargando actividad…</p>':more?`<button class="button small" data-action="activity-more" data-focus-key="activity:more">${more}</button>`:''}
+  ${feed?.pending?`<p role="status">${trUI("Cargando actividad…")}</p>`:more?`<button class="button small" data-action="activity-more" data-focus-key="activity:more">${more}</button>`:''}
  </div>`;
 }
 
@@ -891,10 +893,10 @@ function opportunityJobActive(o){
 }
 // ---- Oportunidades: the list, its filters and the review of one card per screen ----
 
-const OPPORTUNITY_STATUSES=Object.freeze({active:'Activas',resolved:'Descartadas'});
-const OPPORTUNITY_ORIGINS=Object.freeze({all:'Cualquier origen',real:'Señal real',synthetic:'Simulación'});
-const STAGE_FILTERS=Object.freeze({all:'Cualquier etapa',pending:'Sin informe',researched:'Con informe',explore:'Para explorar',decision:'Por decidir',contrast:'Por comprobar',missing:'Falta evidencia',waiting:'En espera',interviews:'Para entrevistas',changed:'Con nuevas citas',contradiction:'Contradicen el descarte'});
-const MESA_PANES=Object.freeze({signal:'Señal',research:'Investigación',idea:'Idea',history:'Historial'});
+const OPPORTUNITY_STATUSES=Object.freeze({active:trUI('Activas'),resolved:trUI('Descartadas')});
+const OPPORTUNITY_ORIGINS=Object.freeze({all:trUI('Cualquier origen'),real:trUI('Señal real'),synthetic:trUI('Simulación')});
+const STAGE_FILTERS=Object.freeze({all:trUI('Cualquier etapa'),pending:trUI('Sin informe'),researched:trUI('Con informe'),explore:trUI('Para explorar'),decision:trUI('Por decidir'),contrast:trUI('Por comprobar'),missing:trUI('Falta evidencia'),waiting:trUI('En espera'),interviews:trUI('Para entrevistas'),changed:trUI('Con nuevas citas'),contradiction:trUI('Contradicen el descarte')});
+const MESA_PANES=Object.freeze({signal:trUI('Señal'),research:trUI('Investigación'),idea:'Idea',history:trUI('Historial')});
 const MESA_JOB_PANE={research:'research',neighborhood:'research',idea:'idea',lab:'idea',prototype:'idea'};
 const mesaText=value=>String(value??'').normalize('NFD').replace(/\p{Mark}/gu,'').toLocaleLowerCase('es');
 const opportunityNiche=o=>problemOf(o)?.nicheName||o.nicheName||signalsData?.niches?.find(niche=>niche.id===o.nicheId)?.name;
@@ -934,7 +936,7 @@ function lookupOpportunityText(all,query){
  if(caseMatches?.key!==key){
   const lookup=caseMatches={key,hits:new Map(),pending:true};
   void api('/api/opportunity-search?q='+encodeURIComponent(query)).then(rows=>{
-   if(!Array.isArray(rows))throw new Error('El servidor no admite la búsqueda completa.');
+   if(!Array.isArray(rows))throw new Error(trUI('El servidor no admite la búsqueda completa.'));
    lookup.hits=new Map(rows.map(row=>[row.id,row.excerpt]));
   }).catch(error=>{lookup.error=error.message;}).finally(()=>{
    lookup.pending=false;
@@ -985,47 +987,47 @@ function opportunityState(o){
  const labBusy=busy.has(`lab:${o.id}`)||(o.labStatus==='building'&&jobActive);
  const neighborhoodBusy=busy.has(`neighborhood:${o.id}`)||(o.neighborhoodStatus==='building'&&jobActive);
  const reviewing=busy.has(`review:${o.id}`);
- const failures=[['Investigación',o.researchError],['Idea',o.ideaError],['Laboratorio',o.labError],['Barrio',o.neighborhoodError],['Prototipo',o.prototypeError]].filter(([,message])=>typeof message==='string'&&message);
+ const failures=[[trUI('Investigación'),o.researchError],['Idea',o.ideaError],[trUI('Laboratorio'),o.labError],[trUI('Barrio'),o.neighborhoodError],[trUI('Prototipo'),o.prototypeError]].filter(([,message])=>typeof message==='string'&&message);
  return {busyStage:{research:working,idea:ideaBusy,lab:labBusy,neighborhood:neighborhoodBusy,prototype:prototypeBusy},reviewing,failures,open:o.status!=='dismissed',
   doing:working?'research':ideaBusy?'idea':labBusy?'lab':neighborhoodBusy?'neighborhood':prototypeBusy?'prototype':null,locked:(Array.isArray(jobs)&&jobActive)||working||prototypeBusy||ideaBusy||labBusy||neighborhoodBusy||reviewing};
 }
-const STAGE_PURPOSES={research:'Investigar:',idea:'Idea:',lab:'Laboratorio:',neighborhood:'Barrio:',prototype:'Prototipo elegido:'};
+const STAGE_PURPOSES={research:'Investigar:',idea:'Idea:',lab:'Laboratorio:',neighborhood:'Barrio:',prototype:trUI('Prototipo elegido:')};
 /** Show the fund and the last settled call for this stage. The server checks the reservation for the new request. */
 function costNote(action){
- const fund=action==='prototype'?'prototipos y margen':'investigación';
+ const fund=action==='prototype'?trUI('prototipos y margen'):trUI('investigación');
  const last=array(snapshot.budget.recent).find(call=>call?.status==='settled'&&typeof call.purpose==='string'
   &&call.purpose.startsWith(STAGE_PURPOSES[action])&&Number.isFinite(call.actualUsd));
- return `Presupuesto de ${fund}${last?` · Último cargo ${last.actualUsd>0&&last.actualUsd<0.005?'menor de '+amount(0.01):amount(last.actualUsd)}`:''}`;
+ return `${trUI("Presupuesto de")} ${fund}${last?` ${trUI("· Último cargo")} ${last.actualUsd>0&&last.actualUsd<0.005?`${trUI("menor de")} `+amount(0.01):amount(last.actualUsd)}`:''}`;
 }
 
 function renderVerdict(o,state,{showSaturation=true}={}){
  const verdict=provisionalOpportunity(o)?researchVerdict({...o.research,assessment:'provisional'}):researchVerdict(o.research),lines=[];
- if(!state.open)lines.push('<span class="verdict"><span class="swatch" data-pigment="cinabrio"></span>Descartada</span>');
- if(state.doing)lines.push(`<span class="verdict"><span class="progress" aria-hidden="true"></span>${{research:'Investigando…',idea:'Generando idea…',lab:'Ensayando…',neighborhood:'Preguntando al barrio…',prototype:'Creando prototipo…'}[state.doing]}</span>`);
+ if(!state.open)lines.push(`<span class="verdict"><span class="swatch" data-pigment="cinabrio"></span>${trUI("Descartada")}</span>`);
+ if(state.doing)lines.push(`<span class="verdict"><span class="progress" aria-hidden="true"></span>${{research:trUI('Investigando…'),idea:trUI('Generando idea…'),lab:trUI('Ensayando…'),neighborhood:trUI('Preguntando al barrio…'),prototype:trUI('Creando prototipo…')}[state.doing]}</span>`);
  else if(verdict)lines.push(`<span class="verdict"><span class="swatch" data-pigment="${verdict.pigment}"></span>${verdict.label}</span>${showSaturation&&verdict.saturation?`<small>${verdict.saturation}</small>`:''}`);
- else if(state.open)lines.push('<span class="verdict none">Sin informe</span>');
- if(state.open&&o.resolutionSuggested===true)lines.push('<small class="flag">Pide tu decisión</small>');
- if(state.failures.length)lines.push(`<small class="flag failed">Falló: ${state.failures.map(([name])=>name.toLowerCase()).join(', ')}</small>`);
+ else if(state.open)lines.push(`<span class="verdict none">${trUI("Sin informe")}</span>`);
+ if(state.open&&o.resolutionSuggested===true)lines.push(`<small class="flag">${trUI("Pide tu decisión")}</small>`);
+ if(state.failures.length)lines.push(`<small class="flag failed">${trUI("Falló:")} ${state.failures.map(([name])=>name.toLowerCase()).join(', ')}</small>`);
  return lines.join('');
 }
 function renderOpportunityHistory(o){
  const history=array(o.reviewHistory).filter(entry=>entry&&typeof entry==='object');if(!history.length)return '';
- const labels={dismiss:'Descartada',reopen:'Reabierta',simulator_artifact:'Diagnóstico del simulador',research_replaced:'Informe anterior',prototype_replaced:'Prototipo anterior',idea_replaced:'Idea anterior',lab_replaced:'Ensayo anterior',neighborhood_replaced:'Respuesta anterior del barrio',resolution_kept:'Se mantuvo abierta pese a la sugerencia de resolución',screen_reopen:'Reabierta automáticamente'};
+ const labels={dismiss:trUI('Descartada'),reopen:trUI('Reabierta'),simulator_artifact:trUI('Diagnóstico del simulador'),research_replaced:trUI('Informe anterior'),prototype_replaced:trUI('Prototipo anterior'),idea_replaced:trUI('Idea anterior'),lab_replaced:trUI('Ensayo anterior'),neighborhood_replaced:trUI('Respuesta anterior del barrio'),resolution_kept:trUI('Se mantuvo abierta pese a la sugerencia de resolución'),screen_reopen:trUI('Reabierta automáticamente')};
  const real=isRealSignal(o),quotes=verifiedQuotes(o);
  return `<div class="opportunity-history">${[...history].reverse().map(entry=>{
   const prototypeUrl=safeURL(entry.prototypeSnapshot?.url,{prototype:true});
-  if(entry.kind==='interview_review')return `<article class="opportunity-history-entry"><h4>${entry.ready?'Marcada para entrevistas':'Entrevistas descartadas'} <time>${esc(reviewTime(entry.realTime??entry.simTime))}</time></h4>${entry.note?`<p>${esc(entry.note)}</p>`:''}</article>`;
-  return `<article class="opportunity-history-entry"><h4>${esc(entry.kind==='dismiss'&&entry.actor==='system'&&entry.rule==='coverage'?'Descartada: ya hay herramientas que lo resuelven':entry.kind==='dismiss'&&entry.actor==='system'&&entry.rule==='priority'?'Descartada por prioridad baja':entry.kind==='dismiss'&&entry.actor==='system'&&entry.rule==='research'?'Descartada por su investigación':labels[entry.kind]||'Revisión')} <time>${esc(reviewTime(entry.realTime??entry.simTime))}</time></h4>${entry.reason?`<p>${esc(entry.reason)}</p>`:''}${entry.kind==='resolution_kept'&&entry.condition?`<p>Revisar cuando · ${esc(entry.condition)}</p>`:''}${entry.evidenceType==='manual_note'||entry.evidenceNote?'<small>Aportación del observador; sin validación independiente</small>':''}${entry.evidenceNote&&entry.evidenceNote!==entry.reason?`<p>${esc(entry.evidenceNote)}</p>`:''}${array(entry.evidenceIds).length?`<ul>${entry.evidenceIds.map(eventId=>{const event=(o.contextEvents??snapshot.world.events).find(item=>item.id===eventId);return `<li>${esc(event?.title||eventId)}</li>`;}).join('')}</ul>`:''}${safeURL(entry.sourceUrl)?`<a href="${esc(safeURL(entry.sourceUrl))}" target="_blank" rel="noopener noreferrer">Fuente aportada ${icon('external')}</a>`:''}${entry.researchSnapshot?`<details class="fold"><summary>Ver informe conservado${icon('chevron')}</summary>${renderResearchReport(entry.researchSnapshot,'Informe conservado',{real})}</details>`:''}${entry.ideaSnapshot?`<details class="fold stage-section"><summary>Ver idea conservada${icon('chevron')}</summary>${renderIdeaBody(entry.ideaSnapshot,{lead:true})}</details>`:''}${entry.labSnapshot?`<details class="fold stage-section"><summary>Ver ensayo conservado${icon('chevron')}</summary>${renderLabBody(entry.labSnapshot,quotes)}</details>`:''}${entry.neighborhoodSnapshot?`<details class="fold stage-section"><summary>Ver respuesta conservada${icon('chevron')}</summary>${renderNeighborhoodBody(entry.neighborhoodSnapshot,{lead:true})}</details>`:''}${prototypeUrl?`<a href="${esc(prototypeUrl)}" target="_blank" rel="noopener noreferrer">Ver prototipo conservado ${icon('external')}</a>${renderPrototypeTests({prototype:entry.prototypeSnapshot,prototypeStale:true})}`:''}</article>`;
+  if(entry.kind==='interview_review')return `<article class="opportunity-history-entry"><h4>${entry.ready?trUI('Marcada para entrevistas'):trUI('Entrevistas descartadas')} <time>${esc(reviewTime(entry.realTime??entry.simTime))}</time></h4>${entry.note?`<p>${esc(entry.note)}</p>`:''}</article>`;
+  return `<article class="opportunity-history-entry"><h4>${esc(entry.kind==='dismiss'&&entry.actor==='system'&&entry.rule==='coverage'?trUI('Descartada: ya hay herramientas que lo resuelven'):entry.kind==='dismiss'&&entry.actor==='system'&&entry.rule==='priority'?trUI('Descartada por prioridad baja'):entry.kind==='dismiss'&&entry.actor==='system'&&entry.rule==='research'?trUI('Descartada por su investigación'):labels[entry.kind]||trUI('Revisión'))} <time>${esc(reviewTime(entry.realTime??entry.simTime))}</time></h4>${entry.reason?`<p>${esc(entry.reason)}</p>`:''}${entry.kind==='resolution_kept'&&entry.condition?`<p>${trUI("Revisar cuando ·")} ${esc(entry.condition)}</p>`:''}${entry.evidenceType==='manual_note'||entry.evidenceNote?`<small>${trUI("Aportación del observador; sin validación independiente")}</small>`:''}${entry.evidenceNote&&entry.evidenceNote!==entry.reason?`<p>${esc(entry.evidenceNote)}</p>`:''}${array(entry.evidenceIds).length?`<ul>${entry.evidenceIds.map(eventId=>{const event=(o.contextEvents??snapshot.world.events).find(item=>item.id===eventId);return `<li>${esc(event?.title||eventId)}</li>`;}).join('')}</ul>`:''}${safeURL(entry.sourceUrl)?`<a href="${esc(safeURL(entry.sourceUrl))}" target="_blank" rel="noopener noreferrer">${trUI("Fuente aportada")} ${icon('external')}</a>`:''}${entry.researchSnapshot?`<details class="fold"><summary>${trUI("Ver informe conservado")}${icon('chevron')}</summary>${renderResearchReport(entry.researchSnapshot,trUI('Informe conservado'),{real})}</details>`:''}${entry.ideaSnapshot?`<details class="fold stage-section"><summary>${trUI("Ver idea conservada")}${icon('chevron')}</summary>${renderIdeaBody(entry.ideaSnapshot,{lead:true})}</details>`:''}${entry.labSnapshot?`<details class="fold stage-section"><summary>${trUI("Ver ensayo conservado")}${icon('chevron')}</summary>${renderLabBody(entry.labSnapshot,quotes)}</details>`:''}${entry.neighborhoodSnapshot?`<details class="fold stage-section"><summary>${trUI("Ver respuesta conservada")}${icon('chevron')}</summary>${renderNeighborhoodBody(entry.neighborhoodSnapshot,{lead:true})}</details>`:''}${prototypeUrl?`<a href="${esc(prototypeUrl)}" target="_blank" rel="noopener noreferrer">${trUI("Ver prototipo conservado")} ${icon('external')}</a>${renderPrototypeTests({prototype:entry.prototypeSnapshot,prototypeStale:true})}`:''}</article>`;
  }).join('')}</div>`;
 }
 function renderAttributedCost(o){
  const cost=o.attributedCost;
  if(cost?.scope!=='attributed_stages'||!Number.isFinite(cost.knownUsd))return '';
- const label=cost.knownUsd>0?`Gastado ${fineAmount(cost.knownUsd)}`:'Sin cargos registrados';
- const detail=[label,cost.reservedUsd>0?`${fineAmount(cost.reservedUsd)} reservados`:'',
-  cost.unconfirmedUsd>0?`${fineAmount(cost.unconfirmedUsd)} de la reserva sin confirmar`:''].filter(Boolean).join(' · ');
+ const label=cost.knownUsd>0?`${trUI("Gastado")} ${fineAmount(cost.knownUsd)}`:trUI('Sin cargos registrados');
+ const detail=[label,cost.reservedUsd>0?`${fineAmount(cost.reservedUsd)} ${trUI("reservados")}`:'',
+  cost.unconfirmedUsd>0?`${fineAmount(cost.unconfirmedUsd)} ${trUI("de la reserva sin confirmar")}`:''].filter(Boolean).join(' · ');
  const id=esc(o.id);
- return `<details class="fold attributed-cost" data-evidence="card-cost:${id}"><summary data-focus-key="cost:${id}">Coste registrado${icon('chevron')}</summary><p>${detail}</p><p class="source-note">Solo llamadas asociadas a esta oportunidad.</p></details>`;
+ return `<details class="fold attributed-cost" data-evidence="card-cost:${id}"><summary data-focus-key="cost:${id}">${trUI("Coste registrado")}${icon('chevron')}</summary><p>${detail}</p><p class="source-note">${trUI("Solo llamadas asociadas a esta oportunidad.")}</p></details>`;
 }
 function firstProof(o,lead){
  const report=o.research;
@@ -1035,33 +1037,33 @@ function firstProof(o,lead){
  const task=typeof report.nextTest==='string'?report.nextTest.trim():'';
  const summary=typeof report.summary==='string'?report.summary.trim():'';
  const proof=lead?renderQuote({...lead,who:'',frequency:'',currentTool:'',failureMode:'',workaround:'',itemId:null,rawItemId:null}):'';
- const why=report.priorVerdict?'La prueba guardada requiere revisión con las reglas actuales.':diagnostics?.reason||'';
+ const why=report.priorVerdict?trUI('La prueba guardada requiere revisión con las reglas actuales.'):diagnostics?.reason||'';
  const then=Array.isArray(report.examinedSignalIds)?new Set(report.examinedSignalIds):null;
  const fresh=then?verifiedQuotes(o).filter(item=>!then.has(item.id)).length:0;
  const date=Number.isFinite(report.researchedAt)?dateText(report.researchedAt,{year:true}):'';
- const scope=then?'Informe'+(date?' del '+esc(date):'')+' · '+integer(then.size)+' citas de partida'+
-  (fresh?' · '+integer(fresh)+' en la ficha actual que no se examinaron en ese informe':''):
-  date?'Informe del '+esc(date)+' · Sin desglose de las citas de partida':'';
- const rejected=Object.entries({type:'tipo',url:'enlace',empty:'sin texto',duplicate:'repetida',limit:'límite',format:'formato'})
+ const scope=then?trUI('Informe')+(date?` ${trUI("del")} `+esc(date):'')+' · '+integer(then.size)+` ${trUI("citas de partida")}`+
+  (fresh?' · '+integer(fresh)+` ${trUI("en la ficha actual que no se examinaron en ese informe")}`:''):
+  date?`${trUI("Informe del")} `+esc(date)+` ${trUI("· Sin desglose de las citas de partida")}`:'';
+ const rejected=Object.entries({type:trUI('tipo'),url:trUI('enlace'),empty:trUI('sin texto'),duplicate:trUI('repetida'),limit:trUI('límite'),format:trUI('formato')})
   .filter(([key])=>diagnostics?.rejected?.[key]>0).map(([key,label])=>label+' · '+num(diagnostics.rejected[key]));
  const counts=diagnostics?
-  `<details class="proof-counts fold" data-evidence="proof-counts:${id}"><summary data-focus-key="proof-counts:${id}">Cómo se verificaron las citas${icon('chevron')}</summary><p>`+
-  [num(diagnostics.results)+' resultados',num(diagnostics.annotations)+' anotaciones',num(diagnostics.admitted)+' citas admitidas',
-   num(diagnostics.matched)+' coincidencias literales',num(diagnostics.supported)+' con respaldo para decidir'].join(' · ')+'</p>'+
-   (diagnostics.search?'<p>'+[num(diagnostics.search.requests)+' búsquedas',num(diagnostics.search.hits)+' resultados recibidos',num(diagnostics.search.repeated)+' consultas repetidas',num(diagnostics.search.failed)+' fallidas'].join(' · ')+'</p>':'')+
+  `<details class="proof-counts fold" data-evidence="proof-counts:${id}"><summary data-focus-key="proof-counts:${id}">${trUI("Cómo se verificaron las citas")}${icon('chevron')}</summary><p>`+
+  [num(diagnostics.results)+` ${trUI("resultados")}`,num(diagnostics.annotations)+` ${trUI("anotaciones")}`,num(diagnostics.admitted)+` ${trUI("citas admitidas")}`,
+   num(diagnostics.matched)+` ${trUI("coincidencias literales")}`,num(diagnostics.supported)+` ${trUI("con respaldo para decidir")}`].join(' · ')+'</p>'+
+   (diagnostics.search?'<p>'+[num(diagnostics.search.requests)+` ${trUI("búsquedas")}`,num(diagnostics.search.hits)+` ${trUI("resultados recibidos")}`,num(diagnostics.search.repeated)+` ${trUI("consultas repetidas")}`,num(diagnostics.search.failed)+` ${trUI("fallidas")}`].join(' · ')+'</p>':'')+
    (rejected.length?'<p>'+rejected.join(' / ')+'</p>':'')+
    array(diagnostics.reasons).filter(reason=>reason!==why).map(reason=>'<p>'+esc(reason)+'</p>').join('')+'</details>':'';
  // Preserve the full report. Fold only at a sentence boundary so the
  // visible conclusion is never a fragment cut short by layout.
  const excerpt=summary.length>300?summary.match(/^[\s\S]{90,240}?[.!?](?=\s)/u)?.[0]:null;
- const more=excerpt?`<details class="proof-more fold" data-evidence="proof-more:${id}"><summary data-focus-key="proof-more:${id}">Ampliar conclusión${icon('chevron')}</summary><p>${esc(summary.slice(excerpt.length).trim())}</p></details>`:'';
- const finding=summary||why?`<section class="proof-finding"><h3>Conclusión del informe</h3>
+ const more=excerpt?`<details class="proof-more fold" data-evidence="proof-more:${id}"><summary data-focus-key="proof-more:${id}">${trUI("Ampliar conclusión")}${icon('chevron')}</summary><p>${esc(summary.slice(excerpt.length).trim())}</p></details>`:'';
+ const finding=summary||why?`<section class="proof-finding"><h3>${trUI("Conclusión del informe")}</h3>
   ${summary?`<p>${esc(excerpt||summary)}</p>${more}`:''}
   ${why?`<p class="proof-reason">${esc(why)}</p>`:''}</section>`:'';
  const next=task||objection?`<section class="proof-next">
-  <h3>${o.status==='dismissed'||nextStep(o)==='En espera'?'Sugerencia del informe':task?'Siguiente contraste':'Objeción'}</h3>
+  <h3>${o.status==='dismissed'||nextStep(o)==='En espera'?trUI('Sugerencia del informe'):task?trUI('Siguiente contraste'):trUI('Objeción')}</h3>
   ${task?`<p>${esc(task.slice(0,1000))}</p>`:''}
-  ${objection?`<p>${task?'<strong>Objeción</strong> · ':''}${esc(objection.trim().slice(0,500))}</p>`:''}</section>`:'';
+  ${objection?`<p>${task?`<strong>${trUI("Objeción")}</strong> · `:''}${esc(objection.trim().slice(0,500))}</p>`:''}</section>`:'';
  if(!proof&&!finding&&!next&&!counts&&!scope)return '';
  return `<div class="mesa-proof">
   ${proof?`<div class="proof-signal">${proof}<p class="source-note">${renderEvidenceCounts(o)}</p></div>`:''}
@@ -1072,15 +1074,15 @@ function ideaGuidance(o){
  const report=o.research,eligible=o.eligibility?.canIdea;
  if(eligible)return '';
  const counts=report?.citationDiagnostics,hits=counts?.results??array(report?.searchResults).length;
- const why=unaddressable(o)?'Para generar una idea, investiga otro paso y comprueba con una cita externa que una herramienta independiente podría resolverlo.'
-  :o.reviewRequired?'Revisa el informe con las citas actuales antes de continuar.'
-  :!report?'Investiga una tarea y comprueba qué parte queda sin resolver.'
-  :!report.assessment?`El informe anterior contiene ${integer(array(report.sources).length)} enlaces. Hace falta verificar qué paso deja sin resolver una alternativa.`
-  :hits>0&&!(counts?.admitted??array(report.sources).length)?`Se encontraron ${integer(hits)} resultados, pero ninguno aportó una cita verificable. Acota la tarea y comprueba un paso concreto.`
-  :report.assessment==='provisional'?'La investigación necesita una cita externa que demuestre qué paso queda sin resolver.'
+ const why=unaddressable(o)?trUI('Para generar una idea, investiga otro paso y comprueba con una cita externa que una herramienta independiente podría resolverlo.')
+  :o.reviewRequired?trUI('Revisa el informe con las citas actuales antes de continuar.')
+  :!report?trUI('Investiga una tarea y comprueba qué parte queda sin resolver.')
+  :!report.assessment?`${trUI("El informe anterior contiene")} ${integer(array(report.sources).length)} ${trUI("enlaces. Hace falta verificar qué paso deja sin resolver una alternativa.")}`
+  :hits>0&&!(counts?.admitted??array(report.sources).length)?`${trUI("Se encontraron")} ${integer(hits)} ${trUI("resultados, pero ninguno aportó una cita verificable. Acota la tarea y comprueba un paso concreto.")}`
+  :report.assessment==='provisional'?trUI('La investigación necesita una cita externa que demuestre qué paso queda sin resolver.')
   :'';
  if(!why)return '';
- const link=!report?'Ir a investigación':!report.assessment?'Revisar el informe anterior':report.assessment==='provisional'&&!unaddressable(o)?'Ver qué evidencia falta':'Ver investigación';
+ const link=!report?trUI('Ir a investigación'):!report.assessment?trUI('Revisar el informe anterior'):report.assessment==='provisional'&&!unaddressable(o)?trUI('Ver qué evidencia falta'):trUI('Ver investigación');
  return `<p class="idea-guidance" id="idea-guide:${esc(o.id)}">${esc(why)} <button type="button" class="text-button" data-action="see-research" data-focus-key="see-research:${esc(o.id)}">${link}</button></p>`;
 }
 function renderOpportunityPanes(o,state,actions,{hasCitationNotice}){
@@ -1094,84 +1096,84 @@ function renderOpportunityPanes(o,state,actions,{hasCitationNotice}){
  const problem=o.problem&&o.problem.trim()!==lead?.quote?.trim()?`<p class="detail-problem overflow-text">${esc(o.problem)}</p>`:'';
  const guided=real&&state.open&&o.caseVersion;
  const focused=research?.focus?{...o,signalEvidence:interviewEvidence(o)}:o;
- const scope=research?.focus?`<p class="source-note"><strong>Tarea seleccionada</strong> · ${esc(research.focus.task)} · ${integer(focused.signalEvidence.length)} de ${integer(verifiedQuotes(o).length)} citas de la ficha</p>`:'';
+ const scope=research?.focus?`<p class="source-note"><strong>${trUI("Tarea seleccionada")}</strong> · ${esc(research.focus.task)} · ${integer(focused.signalEvidence.length)} ${trUI("de")} ${integer(verifiedQuotes(o).length)} ${trUI("citas de la ficha")}</p>`:'';
  const previous=guided&&research&&research.assessment!=='supported'&&!o.eligibility?.canIdea;
  const preserved=(stage,caption,html)=>html&&(o[`${stage}Stale`]||previous&&stage==='idea')?`<details class="fold previous-research" data-evidence="${stage}-previous:${id}"><summary data-focus-key="${stage}-previous:${id}">${caption}${icon('chevron')}</summary>${html}</details>`:html;
  const section=(title,body)=>body?`<section class="mesa-section"><h3>${title}</h3>${body}</section>`:'';
  const history=(real?renderContrastHistory(o):'')+renderOpportunityHistory(o);
  const guidedIdea=guided?actions.guidance:'';
- const idea=preserved('idea','Idea anterior',renderIdea(o,{hideHeading:true,locked:state.locked||previous}))||(guided?'':'<p class="panel-note">Sin idea vigente</p>');
- const later=`${preserved('lab','Ensayo anterior',renderLab(o))||section('Laboratorio',actions.lab)}${o.lab?actions.lab:''}${section('Prototipo',actions.prototype)}${section('Entrevistas',actions.interviews)}`;
+ const idea=preserved('idea',trUI('Idea anterior'),renderIdea(o,{hideHeading:true,locked:state.locked||previous}))||(guided?'':`<p class="panel-note">${trUI("Sin idea vigente")}</p>`);
+ const later=`${preserved('lab',trUI('Ensayo anterior'),renderLab(o))||section(trUI('Laboratorio'),actions.lab)}${o.lab?actions.lab:''}${section(trUI('Prototipo'),actions.prototype)}${section(trUI('Entrevistas'),actions.interviews)}`;
  const collapsed=guided&&later&&!o.idea&&!o.lab&&!o.prototype&&!o.interviewReview&&!o.eligibility?.canIdea;
- const stages=collapsed?`<details class="fold" data-evidence="later:${id}"><summary data-focus-key="later:${id}">Requisitos del laboratorio y el prototipo${icon('chevron')}</summary>${later}</details>`:later;
- const signal=real?`${lead?`<div class="mesa-quote">${renderQuote(lead)}</div>`:''}${problem}<section class="reading" aria-label="Citas"><p class="source-note">${renderEvidenceCounts(o)}</p>${renderSignalEvidence(o,{lead:false,problem:problemOf(o)})}</section>`
-  :`${problem}${evidence.length?`<details class="fold evidence-details" data-evidence="${id}"><summary data-focus-key="evidence:${id}">Evidencias del barrio simulado (${evidence.length})${icon('chevron')}</summary>${evidence.map(e=>`<div class="memory"><p><strong>${esc(e.title)}</strong></p><p>${esc(e.description)}</p></div>`).join('')}</details>`:''}`;
+ const stages=collapsed?`<details class="fold" data-evidence="later:${id}"><summary data-focus-key="later:${id}">${trUI("Requisitos del laboratorio y el prototipo")}${icon('chevron')}</summary>${later}</details>`:later;
+ const signal=real?`${lead?`<div class="mesa-quote">${renderQuote(lead)}</div>`:''}${problem}<section class="reading" aria-label="${trUI("Citas")}"><p class="source-note">${renderEvidenceCounts(o)}</p>${renderSignalEvidence(o,{lead:false,problem:problemOf(o)})}</section>`
+  :`${problem}${evidence.length?`<details class="fold evidence-details" data-evidence="${id}"><summary data-focus-key="evidence:${id}">${trUI("Evidencias del barrio simulado (")}${evidence.length})${icon('chevron')}</summary>${evidence.map(e=>`<div class="memory"><p><strong>${esc(e.title)}</strong></p><p>${esc(e.description)}</p></div>`).join('')}</details>`:''}`;
  return {
   signal:`${signal}${real?renderPotential(o,verifiedQuotes(o),{cards:snapshot.world.opportunities,total:problemOf(o)?.signalCount,canEdit:state.open&&!state.locked&&!reviewConfirm&&o.status!=='researching'}):''}${renderSimilarNote(o)}${renderCoverageNote(o)}`,
-  research:`${scope}${real?firstProof(focused,verifiedQuotes(focused)[0]):''}${renderResolutionNotice(o,{locked:state.locked,showDismiss:false,draft:keepDrafts.get(o.id)})}${report?o.reviewRequired?`<details class="fold previous-research" data-evidence="report:${id}"><summary data-focus-key="report:${id}">Informe anterior${icon('chevron')}</summary>${report}</details>`:report:'<p class="panel-note">Sin informe</p>'}${actions.research}${renderNeighborhood(o)||section('Barrio simulado',actions.neighborhood)}${o.neighborhood?actions.neighborhood:''}`,
+  research:`${scope}${real?firstProof(focused,verifiedQuotes(focused)[0]):''}${renderResolutionNotice(o,{locked:state.locked,showDismiss:false,draft:keepDrafts.get(o.id)})}${report?o.reviewRequired?`<details class="fold previous-research" data-evidence="report:${id}"><summary data-focus-key="report:${id}">${trUI("Informe anterior")}${icon('chevron')}</summary>${report}</details>`:report:`<p class="panel-note">${trUI("Sin informe")}</p>`}${actions.research}${renderNeighborhood(o)||section(trUI('Barrio simulado'),actions.neighborhood)}${o.neighborhood?actions.neighborhood:''}`,
   idea:`${scope}${actions.hypotheses}${guidedIdea}${idea}${actions.idea}${real&&o.caseVersion?renderBusiness(o,state.locked):''}${stages}${actions.manual}`,
-  history:`${history||'<p class="panel-note">Sin decisiones registradas</p>'}${renderAttributedCost(o)}`,
+  history:`${history||`<p class="panel-note">${trUI("Sin decisiones registradas")}</p>`}${renderAttributedCost(o)}`,
  };
 }
-const INTERVIEW_LABEL='Decidir si merece entrevistas';
+const INTERVIEW_LABEL=trUI('Decidir si merece entrevistas');
 function renderResearchConfirm(o,{review}){
  const id=esc(o.id),quote=researchQuote?.id===o.id?researchQuote:null;
  const task=quote?.hypothesisId&&array(o.hypotheses).find(item=>item.id===quote.hypothesisId);
  const question=task?task.question:o.researchQuestion;
- const prompt=task?'¿Investigar solo «'+esc(task.task)+'»?':o.research?.focus?'¿Investigar la ficha completa y sustituir el informe seleccionado?':'¿Investigar esta oportunidad?';
- const impact=task?'<p>'+(task.evidenceIds.length===1?'1 cita seleccionada':integer(task.evidenceIds.length)+' citas seleccionadas')+'. '+(task.active?'La idea y las etapas posteriores quedarán pendientes de revisión.':'El informe de la ficha se conserva.')+'</p>':'';
+ const prompt=task?trUI('¿Investigar solo «')+esc(task.task)+'»?':o.research?.focus?trUI('¿Investigar la ficha completa y sustituir el informe seleccionado?'):trUI('¿Investigar esta oportunidad?');
+ const impact=task?'<p>'+(task.evidenceIds.length===1?trUI('1 cita seleccionada'):integer(task.evidenceIds.length)+` ${trUI("citas seleccionadas")}`)+'. '+(task.active?trUI('La idea y las etapas posteriores quedarán pendientes de revisión.'):trUI('El informe de la ficha se conserva.'))+'</p>':'';
  const changed=quote?.caseVersion&&quote.caseVersion!==o.caseVersion;
- const error=changed?'La ficha cambió. Revisa la pregunta y vuelve a calcular la reserva.':quote?.error;
+ const error=changed?trUI('La ficha cambió. Revisa la pregunta y vuelve a calcular la reserva.'):quote?.error;
  const free=num(snapshot.budget.categories?.research?.remainingUsd,NaN);
  const priced=!changed&&Number.isFinite(quote?.maxUsd),affordable=!Number.isFinite(free)||free>=quote?.maxUsd;
- const cost=priced?`Reserva inicial estimada de <span class="num">${RESERVATION_DECIMALS.format(quote.maxUsd)}</span> USD. ${affordable?'Cada llamada adicional tiene su propia reserva.':'Saldo insuficiente.'}`
-  :error?esc(error):'Calculando la reserva inicial…';
- const confirmButton=priced&&affordable?`<button class="button primary small" data-research="${id}" data-focus-key="review:confirm">Confirmar investigación</button>`
-  :error?`<button class="button small" data-action="research-quote-retry" data-research-target="${id}" data-focus-key="research-quote-retry">Recalcular</button>`
-  :'<button class="button primary small" type="button" disabled>Confirmar investigación</button>';
- return `<div class="confirm" role="group" aria-label="Confirmar la investigación"><p id="confirm-note:${id}" data-focus-key="research:confirm-note" tabindex="-1"><strong>${prompt}</strong>${Number.isFinite(free)?` Quedan ${amount(free)} libres en investigación.`:''}</p>${impact}${question?'<p>Pregunta para esta investigación · '+esc(question)+'</p>':''}<p class="mesa-confirm-cost" role="status">${cost}</p><div class="run-actions">${confirmButton}<button class="button small" data-action="review-cancel" data-focus-key="review:cancel">Cancelar${review?'<kbd>Esc</kbd>':''}</button></div></div>`;
+ const cost=priced?`${trUI("Reserva inicial estimada de")} <span class="num">${RESERVATION_DECIMALS.format(quote.maxUsd)}</span> USD. ${affordable?trUI('Cada llamada adicional tiene su propia reserva.'):trUI('Saldo insuficiente.')}`
+  :error?esc(error):trUI('Calculando la reserva inicial…');
+ const confirmButton=priced&&affordable?`<button class="button primary small" data-research="${id}" data-focus-key="review:confirm">${trUI("Confirmar investigación")}</button>`
+  :error?`<button class="button small" data-action="research-quote-retry" data-research-target="${id}" data-focus-key="research-quote-retry">${trUI("Recalcular")}</button>`
+  :`<button class="button primary small" type="button" disabled>${trUI("Confirmar investigación")}</button>`;
+ return `<div class="confirm" role="group" aria-label="${trUI("Confirmar la investigación")}"><p id="confirm-note:${id}" data-focus-key="research:confirm-note" tabindex="-1"><strong>${prompt}</strong>${Number.isFinite(free)?` ${trUI("Quedan")} ${amount(free)} ${trUI("libres en investigación.")}`:''}</p>${impact}${question?`<p>${trUI("Pregunta para esta investigación ·")} `+esc(question)+'</p>':''}<p class="mesa-confirm-cost" role="status">${cost}</p><div class="run-actions">${confirmButton}<button class="button small" data-action="review-cancel" data-focus-key="review:cancel">${trUI("Cancelar")}${review?'<kbd>Esc</kbd>':''}</button></div></div>`;
 }
 
 /** Keep the case action beside the pager, even while the detail loads. */
 function renderOpportunityLifecycle(o,state,review){
  const id=esc(o.id),locked=state.locked||o.summaryOnly,eligibility=o.eligibility||{};
- if(eligibility.canReopen||(!state.open&&o.summaryOnly))return `<button class="button small primary" data-review-reopen="${id}" data-focus-key="reopen:${id}" ${locked?'disabled':''}>Reabrir</button>`;
- if(eligibility.canDismiss||(state.open&&o.summaryOnly))return `<button class="text-button mesa-dismiss" data-review-dismiss="${id}" data-focus-key="dismiss:${id}"${review?' aria-keyshortcuts="D"':''} ${locked?'disabled':''}>Descartar</button>`;
+ if(eligibility.canReopen||(!state.open&&o.summaryOnly))return `<button class="button small primary" data-review-reopen="${id}" data-focus-key="reopen:${id}" ${locked?'disabled':''}>${trUI("Reabrir")}</button>`;
+ if(eligibility.canDismiss||(state.open&&o.summaryOnly))return `<button class="text-button mesa-dismiss" data-review-dismiss="${id}" data-focus-key="dismiss:${id}"${review?' aria-keyshortcuts="D"':''} ${locked?'disabled':''}>${trUI("Descartar")}</button>`;
  return '';
 }
 
 function renderPrototypeTests(card,editable=false,locked=false){
  const proto=card.prototype,scenario=proto?.scenario;
- if(!scenario)return '<p class="source-note">Generado sin tarea verificable. No consta un recorrido técnico ni una prueba humana.</p>';
+ if(!scenario)return `<p class="source-note">${trUI("Generado sin tarea verificable. No consta un recorrido técnico ni una prueba humana.")}</p>`;
  const id=esc(card.id),checks=array(proto.checks).filter(item=>item&&typeof item==='object');
  const technical=checks.findLast(item=>item.kind==='technical');
  const human=checks.filter(item=>item.kind==='human');
- const outcomes={completed:'Sin ayuda',assisted:'Con ayuda',failed:'No completada'};
+ const outcomes={completed:trUI('Sin ayuda'),assisted:trUI('Con ayuda'),failed:trUI('No completada')};
  const records=checks.slice().reverse().map(item=>{
-  const label=item.kind==='technical'?'Recorrido técnico · '+(item.outcome==='passed'?'Superado':'Fallido')
-   :'Prueba humana · '+(Object.hasOwn(outcomes,item.outcome)?outcomes[item.outcome]:'Sin resultado');
+  const label=item.kind==='technical'?`${trUI("Recorrido técnico ·")} `+(item.outcome==='passed'?trUI('Superado'):trUI('Fallido'))
+   :`${trUI("Prueba humana ·")} `+(Object.hasOwn(outcomes,item.outcome)?outcomes[item.outcome]:trUI('Sin resultado'));
   return '<li><strong>'+label+'</strong> · '+esc(reviewTime(item.at))+'<p>'+esc(item.note)+'</p></li>';
  }).join('');
  const flags=locked?'disabled':'';
  const controls=editable?
-  '<div class="context-actions"><button type="button" class="button small" data-prototype-test="'+id+'" data-kind="technical" data-focus-key="technical:'+id+'" '+flags+'>Comprobar en Chromium sin red</button></div>'+
-  '<p class="source-note">Recorrido opcional de un botón a 390 px con Playwright. No demuestra que una persona pueda completar la tarea.</p>'+
-  '<details class="fold" data-evidence="prototype-human:'+id+'"><summary data-focus-key="human:'+id+'">Registrar prueba con una persona'+icon('chevron')+'</summary>'+
-    '<form class="prototype-observation"><label>¿Completó la tarea?<select required name="outcome" data-focus-key="prototype-outcome:'+id+'"><option value="">Elige el resultado</option>'+
-    '<option value="completed">Sí, sin ayuda</option><option value="assisted">Sí, con ayuda</option><option value="failed">No la completó</option></select></label>'+
-    '<label>¿Qué ocurrió? <textarea required maxlength="800" rows="3" name="note" data-focus-key="prototype-note:'+id+'"></textarea></label>'+
-    '<p class="source-note">Solo se guarda en este equipo. Omite nombres y datos de contacto.</p>'+
-    '<button type="button" class="button small" data-kind="human" data-prototype-test="'+id+'" data-focus-key="save-prototype:'+id+'" '+flags+'>Guardar observación</button></form></details>':'';
+  '<div class="context-actions"><button type="button" class="button small" data-prototype-test="'+id+'" data-kind="technical" data-focus-key="technical:'+id+'" '+flags+'>'+trUI('Comprobar en Chromium sin red')+'</button></div>'+
+  `<p class="source-note">${trUI("Recorrido opcional de un botón a 390 px con Playwright. No demuestra que una persona pueda completar la tarea.")}</p>`+
+  '<details class="fold" data-evidence="prototype-human:'+id+'"><summary data-focus-key="human:'+id+'">'+trUI('Registrar prueba con una persona')+icon('chevron')+'</summary>'+
+    '<form class="prototype-observation"><label>'+trUI('¿Completó la tarea?')+'<select required name="outcome" data-focus-key="prototype-outcome:'+id+`"><option value="">${trUI("Elige el resultado")}</option>`+
+    `<option value="completed">${trUI("Sí, sin ayuda")}</option><option value="assisted">${trUI("Sí, con ayuda")}</option><option value="failed">${trUI("No la completó")}</option></select></label>`+
+    '<label>'+trUI('¿Qué ocurrió?')+' <textarea required maxlength="800" rows="3" name="note" data-focus-key="prototype-note:'+id+'"></textarea></label>'+
+    `<p class="source-note">${trUI("Solo se guarda en este equipo. Omite nombres y datos de contacto.")}</p>`+
+    '<button type="button" class="button small" data-kind="human" data-prototype-test="'+id+'" data-focus-key="save-prototype:'+id+'" '+flags+'>'+trUI('Guardar observación')+'</button></form></details>':'';
  return '<div class="prototype-scenario">'+
-  '<p class="prototype-progress"><strong>'+(card.prototypeStale?'Generado para la idea anterior':'Generado')+'</strong>'+
-  '<span>Recorrido técnico · '+(!technical?'Pendiente':technical.outcome==='passed'?'Superado':'Fallido')+'</span>'+
-  '<span>Prueba humana · '+(!human.length?'Pendiente':human.filter(check=>check.outcome==='completed').length+' de '+human.length+' sin ayuda')+'</span></p>'+
-  (proto.syntheticObjection?'<p><strong>Objeción simulada</strong> · '+esc(proto.syntheticObjection)+'</p>':'')+
-  '<p><strong>Tarea</strong> · '+esc(scenario.task)+'</p>'+
-  '<dl class="stage-facts"><dt>Datos ficticios</dt><dd>'+esc(scenario.example)+'</dd><dt>Estado inicial</dt><dd>'+esc(scenario.initialState)+'</dd>'+
-  '<dt>Acción</dt><dd>'+esc(scenario.action)+'</dd><dt>Resultado esperado</dt><dd>'+esc(scenario.expected)+'</dd></dl>'+
+  '<p class="prototype-progress"><strong>'+(card.prototypeStale?trUI('Generado para la idea anterior'):trUI('Generado'))+'</strong>'+
+  `<span>${trUI("Recorrido técnico ·")} `+(!technical?trUI('Pendiente'):technical.outcome==='passed'?trUI('Superado'):trUI('Fallido'))+'</span>'+
+  `<span>${trUI("Prueba humana ·")} `+(!human.length?trUI('Pendiente'):human.filter(check=>check.outcome==='completed').length+` ${trUI("de")} `+human.length+` ${trUI("sin ayuda")}`)+'</span></p>'+
+  (proto.syntheticObjection?`<p><strong>${trUI("Objeción simulada")}</strong> · `+esc(proto.syntheticObjection)+'</p>':'')+
+  `<p><strong>${trUI("Tarea")}</strong> · `+esc(scenario.task)+'</p>'+
+  `<dl class="stage-facts"><dt>${trUI("Datos ficticios")}</dt><dd>`+esc(scenario.example)+`</dd><dt>${trUI("Estado inicial")}</dt><dd>`+esc(scenario.initialState)+'</dd>'+
+  `<dt>${trUI("Acción")}</dt><dd>`+esc(scenario.action)+`</dd><dt>${trUI("Resultado esperado")}</dt><dd>`+esc(scenario.expected)+'</dd></dl>'+
   (proto.notes?'<p>'+esc(proto.notes)+'</p>':'')+
-  (records?'<details class="fold"><summary>Resultados registrados · '+checks.length+icon('chevron')+'</summary><ol>'+records+'</ol></details>':'')+
+  (records?`<details class="fold"><summary>${trUI("Resultados registrados ·")} `+checks.length+icon('chevron')+'</summary><ol>'+records+'</ol></details>':'')+
   controls+'</div>';
 }
 
@@ -1179,11 +1181,11 @@ function renderPrototypeTests(card,editable=false,locked=false){
 function renderOpportunityActions(o,state,{review=false}={}){
  const id=esc(o.id),eligibility=o.eligibility||{},open=state.open,claude=claudeStatus(),ready=claude.state==='ok'&&open,locked=state.locked;
  const research=o.research,hasIdea=Boolean(o.idea)&&!o.ideaStale,hasLab=Boolean(o.lab)&&!o.labStale,real=isRealSignal(o);
- const webIssue=ready&&snapshot.connection.webReady===false?'Para investigar con citas, habilita Anthropic en .env.':'';
+ const webIssue=ready&&snapshot.connection.webReady===false?trUI('Para investigar con citas, habilita Anthropic en .env.'):'';
  const can={research:ready&&!webIssue&&eligibility.canInvestigate===true,idea:ready&&eligibility.canIdea===true,lab:ready&&eligibility.canLab===true,neighborhood:ready&&eligibility.canAskNeighborhood===true,prototype:ready&&eligibility.canPrototype===true};
  const reasons={research:webIssue||eligibility.researchBlockedReason,idea:eligibility.ideaBlockedReason,lab:eligibility.labBlockedReason,prototype:eligibility.prototypeBlockedReason,
   // A process from before this step answers nothing about it: asking would fail, so the button waits for a restart and says so.
-  neighborhood:eligibility.canAskNeighborhood===undefined?'Reinicia Assay para preguntar al barrio: el proceso en marcha es anterior a este paso.':eligibility.neighborhoodBlockedReason};
+  neighborhood:eligibility.canAskNeighborhood===undefined?trUI('Reinicia Assay para preguntar al barrio: el proceso en marcha es anterior a este paso.'):eligibility.neighborhoodBlockedReason};
  // One primary action: the next stage this card can take.
  const interview=o.interviewReview,canInterview=real&&open&&eligibility.canReviewInterviews===true;
  const decide=canInterview&&(!interview||interview.stale||(interview.ready&&o.approved===false));
@@ -1226,29 +1228,29 @@ function renderOpportunityActions(o,state,{review=false}={}){
   return `<div class="action mesa-action"><button class="button ${next===action&&can[action]&&!confirming?'primary':''} ${stageBusy?'loading':''}" ${trigger} data-focus-key="${action}:${id}"${described?` aria-describedby="${described}"`:''} ${locked||!can[action]?'disabled':''}>${icon(stageBusy?'refresh':symbol)}${stageBusy?busyLabel:label}</button>${note}${asking?renderResearchConfirm(o,{review}):''}</div>`;
  };
  const stages=open?{
-  research:paid('research',research?.focus?'Investigar la ficha completa':research?'Investigar de nuevo':'Investigar','Investigando…','search'),
-  ...(research||o.idea||o.lab||real&&o.caseVersion?{idea:paid('idea',hasIdea?'Generar otra idea':'Generar idea','Generando idea…','bulb'),lab:paid('lab',hasLab?'Repetir ensayo':'Ensayar en laboratorio','Ensayando…','flask')}:{}),
-  ...(research?{prototype:paid('prototype',o.prototype&&!o.prototypeStale?'Crear otro prototipo':'Crear prototipo','Creando…','code')}:{}),
-  ...(real?{neighborhood:paid('neighborhood',o.neighborhood?'Volver a preguntar al barrio':'Preguntar al barrio','Preguntando…','people')}:{}),
+  research:paid('research',research?.focus?trUI('Investigar la ficha completa'):research?trUI('Investigar de nuevo'):trUI('Investigar'),trUI('Investigando…'),'search'),
+  ...(research||o.idea||o.lab||real&&o.caseVersion?{idea:paid('idea',hasIdea?trUI('Generar otra idea'):trUI('Generar idea'),trUI('Generando idea…'),'bulb'),lab:paid('lab',hasLab?trUI('Repetir ensayo'):trUI('Ensayar en laboratorio'),trUI('Ensayando…'),'flask')}:{}),
+  ...(research?{prototype:paid('prototype',o.prototype&&!o.prototypeStale?trUI('Crear otro prototipo'):trUI('Crear prototipo'),trUI('Creando…'),'code')}:{}),
+  ...(real?{neighborhood:paid('neighborhood',o.neighborhood?trUI('Volver a preguntar al barrio'):trUI('Preguntar al barrio'),trUI('Preguntando…'),'people')}:{}),
  }:{};
- const decisionButton=open&&(canInterview||interview?.ready===true)?`<button class="button${next==='interview'?' primary':''}" data-interview-decision="${id}" data-focus-key="interview:${id}" ${locked?'disabled':''}>${interview&&!interview.stale&&!decide?'Revisar decisión sobre entrevistas':INTERVIEW_LABEL}</button>`:'';
- const decisionState=interview?`<p class="panel-note"><strong>${interview.stale||interview.ready&&o.approved===false?'Decisión anterior · ':''}${interview.ready?'Merece entrevistas':'Entrevistas descartadas'}</strong>${interview.note?` · ${esc(interview.note)}`:''}</p>`:'';
+ const decisionButton=open&&(canInterview||interview?.ready===true)?`<button class="button${next==='interview'?' primary':''}" data-interview-decision="${id}" data-focus-key="interview:${id}" ${locked?'disabled':''}>${interview&&!interview.stale&&!decide?trUI('Revisar decisión sobre entrevistas'):INTERVIEW_LABEL}</button>`:'';
+ const decisionState=interview?`<p class="panel-note"><strong>${interview.stale||interview.ready&&o.approved===false?`${trUI("Decisión anterior ·")} `:''}${interview.ready?trUI('Merece entrevistas'):trUI('Entrevistas descartadas')}</strong>${interview.note?` · ${esc(interview.note)}`:''}</p>`:'';
  const preview=safeURL(o.prototype?.url,{prototype:true});
  const shareCounts=can.idea&&array(o.contrastTests).some(test=>test?.researchRevision===o.researchRevision&&['gap','covered','inconclusive'].includes(test?.outcome))?
-  '<label class="idea-share-counts"><input id="idea-share-counts" type="checkbox" data-focus-key="idea-counts:'+id+'"><span>Compartir con la próxima idea solo el recuento de pruebas por resultado. Las notas y entrevistas se quedan aquí.</span></label>':'';
+  '<label class="idea-share-counts"><input id="idea-share-counts" type="checkbox" data-focus-key="idea-counts:'+id+`"><span>${trUI("Compartir con la próxima idea solo el recuento de pruebas por resultado. Las notas y entrevistas se quedan aquí.")}</span></label>`:'';
  const prototypeTests=preview?renderPrototypeTests(o,open&&!o.prototypeStale&&!o.ideaStale&&!o.reviewRequired,locked):'';
- const prototype=preview?`<div class="context-actions"><button class="button small" data-preview="${id}" data-focus-key="preview:${id}">${icon('eye')}${o.prototypeStale?'Ver prototipo anterior':'Ver prototipo'}</button></div>`:'';
+ const prototype=preview?`<div class="context-actions"><button class="button small" data-preview="${id}" data-focus-key="preview:${id}">${icon('eye')}${o.prototypeStale?trUI('Ver prototipo anterior'):trUI('Ver prototipo')}</button></div>`:'';
  // What a card is doing shows in its row and in its button; the live region of the view announces it.
  const needed=real&&open&&Number.isFinite(eligibility.verifiedEvidenceOrigins)&&eligibility.verifiedEvidenceOrigins<3?
-  '<p class="source-note">Faltan orígenes enlazados para decidir entrevistas · '+integer(eligibility.verifiedEvidenceOrigins)+' de 3. Puedes vincular una fuente o registrar qué falta.</p>':'';
+  `<p class="source-note">${trUI("Faltan orígenes enlazados para decidir entrevistas ·")} `+integer(eligibility.verifiedEvidenceOrigins)+` ${trUI("de 3. Puedes vincular una fuente o registrar qué falta.")}</p>`:'';
  const running=array(o.hypotheses).find(item=>item.id===o.researchingHypothesisId);
- const taskProgress=running?`<p role="status" class="source-note">Investigando solo «${esc(running.task)}»…</p>`:'';
- const blocked=stopped?`<p class="action-why blocked" id="blocked-note:${id}">${esc(claude.reason||claude.label)} <button class="text-button" data-action="settings" data-focus-key="settings:${id}">Abrir configuración</button></p>`:'';
+ const taskProgress=running?`<p role="status" class="source-note">${trUI("Investigando solo «")}${esc(running.task)}»…</p>`:'';
+ const blocked=stopped?`<p class="action-why blocked" id="blocked-note:${id}">${esc(claude.reason||claude.label)} <button class="text-button" data-action="settings" data-focus-key="settings:${id}">${trUI("Abrir configuración")}</button></p>`:'';
  const explore=real&&open&&o.caseVersion&&verifiedQuotes(o).length&&next==='contrast'&&!scoped&&!eligibility.canIdea
   &&opportunityActivePane(o,state)!=='idea'&&nextStep(o)!=='Revisar contradicción'&&!o.approved;
  const shortcut=explore?array(o.hypotheses).some(item=>!item.archived)?
-  `<button type="button" class="button primary" data-action="see-hypotheses" data-focus-key="see-hypotheses:${id}">Ver hipótesis</button>`:
-  `<button type="button" class="button primary" data-hypothesis-new="${id}" data-case-version="${esc(o.caseVersion)}" data-focus-key="start-task:${id}" aria-haspopup="dialog" ${locked?'disabled':''}>${unaddressable(o)?'Acotar la tarea':'Explorar hipótesis'}</button><span class="source-note">Sin coste · Elige una cita y prepara una propuesta</span>`:'';
+  `<button type="button" class="button primary" data-action="see-hypotheses" data-focus-key="see-hypotheses:${id}">${trUI("Ver hipótesis")}</button>`:
+  `<button type="button" class="button primary" data-hypothesis-new="${id}" data-case-version="${esc(o.caseVersion)}" data-focus-key="start-task:${id}" aria-haspopup="dialog" ${locked?'disabled':''}>${unaddressable(o)?trUI('Acotar la tarea'):trUI('Explorar hipótesis')}</button><span class="source-note">${trUI("Sin coste · Elige una cita y prepara una propuesta")}</span>`:'';
  const prominent=next==='interview'?decisionButton:stages[next]||shortcut;
  const hypotheses=real&&o.caseVersion?renderHypotheses(o,{locked:locked||Boolean(reviewConfirm),canResearch:ready&&!webIssue,
   reason:webIssue||claude.reason||claude.label,confirmId:scoped||'',confirmHTML:scoped?renderResearchConfirm(o,{review}):''}):'';
@@ -1289,7 +1291,7 @@ function loadOpportunityDetail(id) {
   if(actual!==revision&&currentView==='opportunities'&&reviewId===id){
    await refresh({force:true});
    const current=snapshot?.world.opportunities.find(item=>item.id===id);
-   if(current?.detailRevision===revision)opportunityErrors.set(id,'La ficha cambió. Vuelve a cargarla para continuar.');
+   if(current?.detailRevision===revision)opportunityErrors.set(id,trUI('La ficha cambió. Vuelve a cargarla para continuar.'));
   }
  },error=>opportunityErrors.set(id,error.message)).finally(()=>{
   opportunityReads.delete(id);if(currentView==='opportunities')renderView();
@@ -1297,14 +1299,14 @@ function loadOpportunityDetail(id) {
 }
 function opportunityDetailStatus(id) {
  const message=opportunityErrors.get(id);
- return message?`<p class="form-error" role="status">${esc(message)} <button class="text-button" data-opportunity-reload="${esc(id)}">Reintentar</button></p>`
-  :'<p class="panel-note" role="status">Cargando detalle…</p>';
+ return message?`<p class="form-error" role="status">${esc(message)} <button class="text-button" data-opportunity-reload="${esc(id)}">${trUI("Reintentar")}</button></p>`
+  :`<p class="panel-note" role="status">${trUI("Cargando detalle…")}</p>`;
 }
 function renderOpportunityRow(o,excerpt){
  const match=excerpt&&excerpt!==o.title?'<span class="mesa-match">'+esc(excerpt)+'</span>':'';
  const id=esc(o.id),state=opportunityState(o);
- const title=esc(o.title||'Oportunidad sin título'),niche=opportunityNiche(o);
- return `<li data-priority="${opportunityPriority(o)}"><a href="${caseHref(o.id,opportunityActivePane(o,state))}" class="mesa-choice" data-opportunity-choice="${id}" data-focus-key="opportunity-row:${id}" aria-label="${title}" aria-describedby="mesa-row-meta:${id}"${o.id===reviewId?' aria-current="true"':''}><strong>${title}</strong>${match}<span id="mesa-row-meta:${id}" class="mesa-choice-meta">${niche?`<span>${esc(niche)}</span>`:''}${renderVerdict(o,state)}${o.hypothesisCount?'<span>'+integer(o.hypothesisCount)+' hipótesis</span>':''}${isRealSignal(o)?'':'<span>Simulación</span>'}</span>${icon('chevron')}</a></li>`;
+ const title=esc(o.title||trUI('Oportunidad sin título')),niche=opportunityNiche(o);
+ return `<li data-priority="${opportunityPriority(o)}"><a href="${caseHref(o.id,opportunityActivePane(o,state))}" class="mesa-choice" data-opportunity-choice="${id}" data-focus-key="opportunity-row:${id}" aria-label="${title}" aria-describedby="mesa-row-meta:${id}"${o.id===reviewId?' aria-current="true"':''}><strong>${title}</strong>${match}<span id="mesa-row-meta:${id}" class="mesa-choice-meta">${niche?`<span>${esc(niche)}</span>`:''}${renderVerdict(o,state)}${o.hypothesisCount?'<span>'+integer(o.hypothesisCount)+` ${trUI("hipótesis")}</span>`:''}${isRealSignal(o)?'':`<span>${trUI("Simulación")}</span>`}</span>${icon('chevron')}</a></li>`;
 }
 function renderOpportunityFilters(list) {
  const {all}=list;
@@ -1312,11 +1314,11 @@ function renderOpportunityFilters(list) {
  const showOrigin=opportunityOriginFilter!=='all'||(all.some(isRealSignal)&&all.some(card=>!isRealSignal(card)));
  const showPriority=!['decision','explore'].includes(opportunityStageFilter);
  const applied=[OPPORTUNITY_STATUSES[opportunityStatusFilter],opportunityStageFilter!=='all'&&STAGE_FILTERS[opportunityStageFilter],
-  opportunityOriginFilter!=='all'&&OPPORTUNITY_ORIGINS[opportunityOriginFilter],showPriority&&opportunityShowLow&&'Incluye prioridad baja'].filter(Boolean);
+  opportunityOriginFilter!=='all'&&OPPORTUNITY_ORIGINS[opportunityOriginFilter],showPriority&&opportunityShowLow&&trUI('Incluye prioridad baja')].filter(Boolean);
  const field=(id,label,options,selected)=>`<div class="mesa-filter-field"><label for="${id}">${label}</label><select id="${id}" data-focus-key="${id}">${options.map(([value,name])=>`<option value="${value}"${value===selected?' selected':''}>${name}</option>`).join('')}</select></div>`;
  const canReset=opportunityStatusFilter!=='active'||opportunityStageFilter!=='all'||opportunityOriginFilter!=='all'||opportunityShowLow;
- return `<details class="mesa-filters" data-evidence="opportunity-filters"><summary data-focus-key="opportunity-filters"><span>Filtros</span><span class="mesa-filter-selection">${applied.join(' · ')}</span>${icon('chevron')}</summary>
- <div class="mesa-filter-fields">${field('opportunity-status','Estado',Object.entries(OPPORTUNITY_STATUSES),opportunityStatusFilter)}${field('opportunity-stage','Etapa',stages,opportunityStageFilter)}${showOrigin?field('opportunity-origin','Origen',Object.entries(OPPORTUNITY_ORIGINS),opportunityOriginFilter):''}${showPriority?`<label class="checkbox-option mesa-filter-priority"><input id="opportunity-low" data-focus-key="opportunity-low" type="checkbox"${opportunityShowLow?' checked':''}>Incluir prioridad baja</label>`:''}${canReset?'<button type="button" class="text-button mesa-filter-reset" data-action="opportunities-reset-filters" data-focus-key="opportunity-reset-filters">Restablecer filtros</button>':''}</div></details>`;
+ return `<details class="mesa-filters" data-evidence="opportunity-filters"><summary data-focus-key="opportunity-filters"><span>${trUI("Filtros")}</span><span class="mesa-filter-selection">${applied.join(' · ')}</span>${icon('chevron')}</summary>
+ <div class="mesa-filter-fields">${field('opportunity-status',trUI('Estado'),Object.entries(OPPORTUNITY_STATUSES),opportunityStatusFilter)}${field('opportunity-stage',trUI('Etapa'),stages,opportunityStageFilter)}${showOrigin?field('opportunity-origin',trUI('Origen'),Object.entries(OPPORTUNITY_ORIGINS),opportunityOriginFilter):''}${showPriority?`<label class="checkbox-option mesa-filter-priority"><input id="opportunity-low" data-focus-key="opportunity-low" type="checkbox"${opportunityShowLow?' checked':''}>${trUI("Incluir prioridad baja")}</label>`:''}${canReset?`<button type="button" class="text-button mesa-filter-reset" data-action="opportunities-reset-filters" data-focus-key="opportunity-reset-filters">${trUI("Restablecer filtros")}</button>`:''}</div></details>`;
 }
 function applyOpportunityFilters(){
  replaceCaseRoute();
@@ -1325,21 +1327,21 @@ function applyOpportunityFilters(){
 function renderOpportunityQueue(list,review,page){
  const {found,shown}=list;
  const visible=shown.slice(page.offset,page.offset+page.limit);
- const empty=list.pending?'Buscando en citas, alternativas y descartes…':list.error?'No se pudo completar la búsqueda.':found.length?'Solo hay oportunidades de prioridad baja.':opportunityStageFilter==='explore'?'Para explorar hace falta una recomendación vigente de explorar con evidencia suficiente.':'No hay oportunidades con esta selección.';
- const excluded=list.hiddenCount?'<p class="source-note">'+integer(list.hiddenCount)+' fuera de la selección · <button class="text-button" data-action="opportunities-open-filters">Revisar filtros</button></p>':'';
- const adjust='<button class="text-button" data-action="opportunities-open-filters">Ajustar filtros</button>';
+ const empty=list.pending?trUI('Buscando en citas, alternativas y descartes…'):list.error?trUI('No se pudo completar la búsqueda.'):found.length?trUI('Solo hay oportunidades de prioridad baja.'):opportunityStageFilter==='explore'?trUI('Para explorar hace falta una recomendación vigente de explorar con evidencia suficiente.'):trUI('No hay oportunidades con esta selección.');
+ const excluded=list.hiddenCount?'<p class="source-note">'+integer(list.hiddenCount)+` ${trUI("fuera de la selección ·")} <button class="text-button" data-action="opportunities-open-filters">${trUI("Revisar filtros")}</button></p>`:'';
+ const adjust=`<button class="text-button" data-action="opportunities-open-filters">${trUI("Ajustar filtros")}</button>`;
  const figure=value=>`<span class="num">${integer(value)}</span>`;
- const count=`${figure(shown.length)} ${shown.length===1?'oportunidad':'oportunidades'}`;
+ const count=`${figure(shown.length)} ${shown.length===1?trUI('oportunidad'):trUI('oportunidades')}`;
  const unreviewed=unreviewedCards(shown,problemOf);
- const pending=unreviewed?`<p class="source-note">${figure(unreviewed)} por reclasificar <a class="text-button" href="#signals" data-view="signals" data-focus-key="opportunity-unreviewed">Ir a Señales</a></p>`:'';
- const mobileToggle=shown.length?`<button class="button small mesa-queue-toggle" data-action="opportunities-queue" data-focus-key="mesa-queue-toggle" aria-controls="mesa-queue-content" aria-expanded="${opportunityQueueOpen}"><span class="sr-only">${opportunityQueueOpen?'Plegar ':'Ver '}</span><span>${count}</span>${icon('chevron')}</button>`:`<p class="mesa-queue-empty" role="status">${count}</p>`;
- const route=review?'<a class="text-button" href="#opportunities" data-view="opportunities" data-section="list" data-focus-key="review:exit" aria-keyshortcuts="Escape">Salir de revisión</a>'
-  :!shown.length?'':'<a class="text-button" href="#opportunities/review" data-view="opportunities" data-section="review" data-focus-key="review:enter">Usar modo revisión</a>';
- return `<aside class="mesa-queue" aria-label="Lista de oportunidades" data-queue-open="${opportunityQueueOpen||!shown.length}" data-queue-limit="${page.limit}" data-queue-total="${page.total}">
- <h2 class="mesa-queue-title"><span class="sr-only">En la lista: </span><span role="status">${count}</span></h2>
- <form id="mesa-search" class="mesa-search" role="search"><label class="sr-only" for="mesa-query">Buscar oportunidades</label>${icon('search')}<input id="mesa-query" type="search" value="${esc(opportunityQuery)}" maxlength="200" enterkeyhint="search" autocomplete="off" placeholder="Buscar oportunidades" data-focus-key="mesa-query" aria-controls="mesa-rows"></form>
+ const pending=unreviewed?`<p class="source-note">${figure(unreviewed)} ${trUI("por reclasificar")} <a class="text-button" href="#signals" data-view="signals" data-focus-key="opportunity-unreviewed">${trUI("Ir a Señales")}</a></p>`:'';
+ const mobileToggle=shown.length?`<button class="button small mesa-queue-toggle" data-action="opportunities-queue" data-focus-key="mesa-queue-toggle" aria-controls="mesa-queue-content" aria-expanded="${opportunityQueueOpen}"><span class="sr-only">${opportunityQueueOpen?`${trUI("Plegar")} `:`${trUI("Ver")} `}</span><span>${count}</span>${icon('chevron')}</button>`:`<p class="mesa-queue-empty" role="status">${count}</p>`;
+ const route=review?`<a class="text-button" href="#opportunities" data-view="opportunities" data-section="list" data-focus-key="review:exit" aria-keyshortcuts="Escape">${trUI("Salir de revisión")}</a>`
+  :!shown.length?'':`<a class="text-button" href="#opportunities/review" data-view="opportunities" data-section="review" data-focus-key="review:enter">${trUI("Usar modo revisión")}</a>`;
+ return `<aside class="mesa-queue" aria-label="${trUI("Lista de oportunidades")}" data-queue-open="${opportunityQueueOpen||!shown.length}" data-queue-limit="${page.limit}" data-queue-total="${page.total}">
+ <h2 class="mesa-queue-title"><span class="sr-only">${trUI("En la lista:")} </span><span role="status">${count}</span></h2>
+ <form id="mesa-search" class="mesa-search" role="search"><label class="sr-only" for="mesa-query">${trUI("Buscar oportunidades")}</label>${icon('search')}<input id="mesa-query" type="search" value="${esc(opportunityQuery)}" maxlength="200" enterkeyhint="search" autocomplete="off" placeholder="${trUI("Buscar oportunidades")}" data-focus-key="mesa-query" aria-controls="mesa-rows"></form>
  ${renderOpportunityFilters(list)}${mobileToggle}
- <div class="mesa-queue-content" id="mesa-queue-content"><ol class="mesa-rows" id="mesa-rows" aria-label="Oportunidades">${visible.map(item=>renderOpportunityRow(item,list.hits.get(item.id))).join('')}</ol>${renderListPagination(page,{list:'opportunities',label:'Páginas de oportunidades'})}${shown.length?'':`<p class="section-empty">${empty} ${list.pending?'':list.error?'<button class="text-button" data-action="opportunities-retry-search">Reintentar</button>':!found.length&&opportunityQuery.trim()?'<button class="text-button" data-action="opportunities-clear-search">Limpiar búsqueda</button>':adjust}</p>`}${excluded}${pending}${route}</div></aside>`;
+ <div class="mesa-queue-content" id="mesa-queue-content"><ol class="mesa-rows" id="mesa-rows" aria-label="${trUI("Oportunidades")}">${visible.map(item=>renderOpportunityRow(item,list.hits.get(item.id))).join('')}</ol>${renderListPagination(page,{list:'opportunities',label:trUI('Páginas de oportunidades')})}${shown.length?'':`<p class="section-empty">${empty} ${list.pending?'':list.error?`<button class="text-button" data-action="opportunities-retry-search">${trUI("Reintentar")}</button>`:!found.length&&opportunityQuery.trim()?`<button class="text-button" data-action="opportunities-clear-search">${trUI("Limpiar búsqueda")}</button>`:adjust}</p>`}${excluded}${pending}${route}</div></aside>`;
 }
 
 function reviewActive(){return currentView==='opportunities'&&currentSection==='review';}
@@ -1350,8 +1352,8 @@ function renderMesaTabs(o,state,actions,{hasCitationNotice}) {
  const active=opportunityActivePane(o,state);
  const panes=actions?renderOpportunityPanes(o,state,actions,{hasCitationNotice}):null;
  const tabs=Object.entries(MESA_PANES);
- const tools=actions?`${renderAddressableNotice(o)}${actions.header}${actions.notices}${o.dismissalReason?`<p class="panel-note dismissal"><strong>Motivo del descarte</strong> · ${esc(o.dismissalReason)}</p>`:''}${hasCitationNotice&&!(active==='idea'&&actions.guidance)?'<p class="mesa-provisional source-note">Falta una cita decisiva</p>':''}${renderNewSignalsNote(o)}`:'';
- return `<div class="mesa-tabs" role="tablist" aria-label="Detalle de la oportunidad">${tabs.map(([key,label])=>`<button type="button" id="mesa-tab-${key}" role="tab" data-opportunity-tab="${key}" data-focus-key="mesa-tab:${key}" aria-controls="mesa-pane-${key}" aria-selected="${active===key}" tabindex="${active===key?0:-1}">${label}<span class="mesa-tab-ink" aria-hidden="true"></span></button>`).join('')}</div>
+ const tools=actions?`${renderAddressableNotice(o)}${actions.header}${actions.notices}${o.dismissalReason?`<p class="panel-note dismissal"><strong>${trUI("Motivo del descarte")}</strong> · ${esc(o.dismissalReason)}</p>`:''}${hasCitationNotice&&!(active==='idea'&&actions.guidance)?`<p class="mesa-provisional source-note">${trUI("Falta una cita decisiva")}</p>`:''}${renderNewSignalsNote(o)}`:'';
+ return `<div class="mesa-tabs" role="tablist" aria-label="${trUI("Detalle de la oportunidad")}">${tabs.map(([key,label])=>`<button type="button" id="mesa-tab-${key}" role="tab" data-opportunity-tab="${key}" data-focus-key="mesa-tab:${key}" aria-controls="mesa-pane-${key}" aria-selected="${active===key}" tabindex="${active===key?0:-1}">${label}<span class="mesa-tab-ink" aria-hidden="true"></span></button>`).join('')}</div>
  ${tools?`<div class="mesa-case-tools">${tools}</div>`:''}
  ${tabs.map(([key])=>`<section class="mesa-pane reading-column" id="mesa-pane-${key}" role="tabpanel" aria-labelledby="mesa-tab-${key}" data-focus-key="mesa-pane:${key}" tabindex="0"${active===key?'':' hidden'}>${panes?.[key]??(active===key?opportunityDetailStatus(o.id):'')}</section>`).join('')}`;
 }
@@ -1361,24 +1363,24 @@ function renderMesaCase(card,shown,review){
  const actions=o.summaryOnly?null:renderOpportunityActions(o,state,{review});
  const hasCitationNotice=state.open&&provisionalOpportunity(o)&&!o.research?.citationDiagnostics?.reason;
  const niche=opportunityNiche(card)||opportunityNiche(o);
- const keys=review?`<p class="keys" aria-label="Atajos de teclado"><span><kbd>J</kbd> siguiente</span> <span><kbd>K</kbd> anterior</span> <span><kbd>I</kbd> investigar</span> ${isRealSignal(o)&&state.open?'<span><kbd>C</kbd> comprobar</span>':''} <span><kbd>D</kbd> descartar</span> <span><kbd>Esc</kbd> salir</span></p>`:'';
+ const keys=review?`<p class="keys" aria-label="${trUI("Atajos de teclado")}"><span><kbd>J</kbd> ${trUI("siguiente")}</span> <span><kbd>K</kbd> ${trUI("anterior")}</span> <span><kbd>I</kbd> ${trUI("investigar")}</span> ${isRealSignal(o)&&state.open?`<span><kbd>C</kbd> ${trUI("comprobar")}</span>`:''} <span><kbd>D</kbd> ${trUI("descartar")}</span> <span><kbd>Esc</kbd> ${trUI("salir")}</span></p>`:'';
  const stepButton=(step,label,shortcut,enabled)=>`<button class="button small" data-action="review-${step}" data-focus-key="review:${step}" aria-label="${label}" title="${label}"${review?` aria-keyshortcuts="${shortcut}"`:''} ${enabled?'':'disabled'}>${step==='prev'?icon('arrow-left'):icon('arrow-right')}<span>${label}</span></button>`;
- const pagination=`<nav class="mesa-pagination" aria-label="Recorrer oportunidades">${stepButton('prev','Anterior','K',index>0)}<span id="review-position"><span class="sr-only">Oportunidad </span><span class="num">${integer(index+1)}</span> de <span class="num">${integer(shown.length)}</span></span>${stepButton('next','Siguiente','J',index<shown.length-1)}</nav>`;
+ const pagination=`<nav class="mesa-pagination" aria-label="${trUI("Recorrer oportunidades")}">${stepButton('prev',trUI('Anterior'),'K',index>0)}<span id="review-position"><span class="sr-only">${trUI("Oportunidad")} </span><span class="num">${integer(index+1)}</span> ${trUI("de")} <span class="num">${integer(shown.length)}</span></span>${stepButton('next',trUI('Siguiente'),'J',index<shown.length-1)}</nav>`;
  return `<article class="mesa-case" data-opportunity-card="${id}" data-focus-key="review:card" tabindex="-1" aria-labelledby="review-title review-position" data-case-version="${esc(o.caseVersion)}">
  <header class="mesa-case-heading">
- <h2 id="review-title">${esc(card.title||'Oportunidad sin título')}</h2>
+ <h2 id="review-title">${esc(card.title||trUI('Oportunidad sin título'))}</h2>
  <div class="mesa-case-toolbar">${pagination}<div class="mesa-case-lifecycle">${renderOpportunityLifecycle(o,state,review)}</div></div>
  <div class="mesa-case-meta">${state.doing?'':renderVerdict(card,state,{showSaturation:false})}${isRealSignal(card)&&!snapshot.world.opportunities.some(item=>!isRealSignal(item))?`<span class="sr-only">${renderOriginChip(card,{showCount:false})}</span>`:renderOriginChip(card,{showCount:false})}${niche?`<span>${esc(niche)}</span>`:''}</div>
  </header>
  ${renderMesaTabs(o,state,actions,{hasCitationNotice})}
- <div class="mesa-case-facts">${unaddressable(o)&&o.solver==='third_party'?'<span>Clasificación inicial del grupo</span>':''}${renderOpportunityNature(o)}${renderDemand(problemOf(o))}${renderMergeLine(problemOf(o))}</div>
+ <div class="mesa-case-facts">${unaddressable(o)&&o.solver==='third_party'?`<span>${trUI("Clasificación inicial del grupo")}</span>`:''}${renderOpportunityNature(o)}${renderDemand(problemOf(o))}${renderMergeLine(problemOf(o))}</div>
  ${keys}</article>`;
 }
 function renderOpportunities(){
  let list=opportunityList();
  const linked=parseNavigation(location.hash).caseId;
  if(linked&&!list.all.some(card=>card.id===linked)){
-  return '<div class="empty-state"><h2>Expediente no disponible</h2><a class="button" href="#opportunities" data-view="opportunities">Volver a la lista</a></div>';
+  return `<div class="empty-state"><h2>${trUI("Expediente no disponible")}</h2><a class="button" href="#opportunities" data-view="opportunities">${trUI("Volver a la lista")}</a></div>`;
  }
  // The search result is still unknown. Hide the previous case, preserving
  // the link and filters until the requested card's inclusion can be checked.
@@ -1391,7 +1393,7 @@ function renderOpportunities(){
   list=opportunityList();
  }
  const {all,shown}=list,review=reviewActive();
- if(!all.length)return `<div class="empty-state"><h2>Aún no hay oportunidades</h2><p>Los problemas con citas de tres orígenes pasan de Señales a Oportunidades si su prioridad es alta o media.</p><a class="button primary" href="#signals" data-view="signals">Ir a Señales ${icon('arrow-right')}</a></div>`;
+ if(!all.length)return `<div class="empty-state"><h2>${trUI("Aún no hay oportunidades")}</h2><p>${trUI("Los problemas con citas de tres orígenes pasan de Señales a Oportunidades si su prioridad es alta o media.")}</p><a class="button primary" href="#signals" data-view="signals">${trUI("Ir a Señales")} ${icon('arrow-right')}</a></div>`;
  let index=shown.findIndex(o=>o.id===(pendingOpportunityFocus||reviewId));
  if(index<0)index=Math.min(Math.max(reviewIndex,0),shown.length-1);
  const selected=shown[index];
@@ -1489,9 +1491,9 @@ async function loadResearchQuote(id,returnKey=researchQuote?.id===id?researchQuo
  try{
   const target=hypothesisId?'?hypothesisId='+encodeURIComponent(hypothesisId):'';
   const quote=await api(`/api/opportunities/${encodeURIComponent(id)}/research/quote${target}`);
-  if(hypothesisId&&(quote.hypothesisId!==hypothesisId||!quote.quoteKey))throw new Error('No se pudo confirmar la tarea elegida.');
-  if(quote?.scope!=='first_request'||!Number.isFinite(quote.maxUsd)||quote.maxUsd<=0)throw new Error('No se pudo calcular la reserva.');
-  if(quote.caseVersion&&quote.caseVersion!==pending.caseVersion)throw new Error('La ficha cambió. Revisa la pregunta y vuelve a calcular la reserva.');
+  if(hypothesisId&&(quote.hypothesisId!==hypothesisId||!quote.quoteKey))throw new Error(trUI('No se pudo confirmar la tarea elegida.'));
+  if(quote?.scope!=='first_request'||!Number.isFinite(quote.maxUsd)||quote.maxUsd<=0)throw new Error(trUI('No se pudo calcular la reserva.'));
+  if(quote.caseVersion&&quote.caseVersion!==pending.caseVersion)throw new Error(trUI('La ficha cambió. Revisa la pregunta y vuelve a calcular la reserva.'));
   if(reviewConfirm===id&&researchQuote===pending)researchQuote={...pending,maxUsd:quote.maxUsd,quoteKey:quote.quoteKey};
  }catch(error){
   if(reviewConfirm===id&&researchQuote===pending)researchQuote={...pending,error:error.message};
@@ -1509,8 +1511,8 @@ function reviewInvestigate(id=reviewCurrent()?.id,fromTrigger=false,hypothesisId
  const o=readOpportunity(id);if(!o||o.summaryOnly)return;
  const state=opportunityState(o),claude=claudeStatus();
  const task=hypothesisId&&array(o.hypotheses).find(item=>item.id===hypothesisId);
- if(hypothesisId&&!task?.canResearch){toast(task?.reason||'Revisa las citas seleccionadas.',true);return;}
- const why=!state.open?'La oportunidad está descartada.':claude.state!=='ok'?(claude.reason||claude.label):state.locked?'Hay un encargo en curso.':!task&&o.eligibility?.canInvestigate!==true?(o.eligibility?.researchBlockedReason||'Esta oportunidad no se puede investigar.'):'';
+ if(hypothesisId&&!task?.canResearch){toast(task?.reason||trUI('Revisa las citas seleccionadas.'),true);return;}
+ const why=!state.open?trUI('La oportunidad está descartada.'):claude.state!=='ok'?(claude.reason||claude.label):state.locked?trUI('Hay un encargo en curso.'):!task&&o.eligibility?.canInvestigate!==true?(o.eligibility?.researchBlockedReason||trUI('Esta oportunidad no se puede investigar.')):'';
  if(why){toast(why,true);return;}
  if(reviewConfirm===o.id){reviewCancel();return;}
  const active=document.activeElement,card=$('.mesa-case',$('#view-content'));
@@ -1531,7 +1533,7 @@ function reviewCancel(){
  else focusKeyed('review:card');
  return true;
 }
-const FUNDS={life:'Vida diaria',research:'Investigación',margin:'Prototipos y margen'};
+const FUNDS={life:trUI('Vida diaria'),research:trUI('Investigación'),margin:trUI('Prototipos y margen')};
 function setUsagePage(offset){
  usagePageOffset=offset;renderView();
  focusListStart('usage:list');
@@ -1540,10 +1542,10 @@ function setUsagePage(offset){
 function renderUsageHistory(recent) {
  const tokenCount = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
  // Token counts always group their thousands, so 3.014 and 26.559 line up in the same column.
- const tokens = new Intl.NumberFormat('es-ES', {useGrouping: 'always'});
+ const tokens = new Intl.NumberFormat(appLocale, {useGrouping: 'always'});
  const when = value => formatDate(value, {time: true}) || '—';
- const phases={capture:'Captación',auto_research:'Investigación automática',manual:'Trabajo manual',simulation:'Simulación'};
- const phase=request=>Object.hasOwn(phases,request.operationPhase)?phases[request.operationPhase]:'Sin fase';
+ const phases={capture:trUI('Captación'),auto_research:trUI('Investigación automática'),manual:trUI('Trabajo manual'),simulation:trUI('Simulación')};
+ const phase=request=>Object.hasOwn(phases,request.operationPhase)?phases[request.operationPhase]:trUI('Sin fase');
  const cycle=request=>request.chargedCycleStart||request.cycleStart||'';
  const cycles=[...new Set(recent.map(cycle).filter(Boolean))].sort().reverse();
  if(usageFilters.cycle&&!cycles.includes(usageFilters.cycle))usageFilters.cycle='';
@@ -1570,25 +1572,25 @@ function renderUsageHistory(recent) {
   // Settled costs share four decimals so the column reads down its comma; the header already says USD.
   let costLabel = Number.isFinite(cost) ? usdFine(cost) : '—';
   if (request.status === 'released') {
-   costLabel = usage.observerRelease?.reconciliationStatus === 'unconfirmed' ? 'Liberada · cargo sin confirmar' : 'Liberada';
+   costLabel = usage.observerRelease?.reconciliationStatus === 'unconfirmed' ? trUI('Liberada · cargo sin confirmar') : trUI('Liberada');
   } else if (request.status === 'reserved') {
    const reserved = request.reservedUsd ?? request.maxUsd;
-   costLabel = Number.isFinite(reserved) ? `Reservada · ${fineAmount(reserved)}` : 'Reservada';
+   costLabel = Number.isFinite(reserved) ? `${trUI("Reservada ·")} ${fineAmount(reserved)}` : trUI('Reservada');
   }
   const category = Object.hasOwn(FUNDS, request.category) ? FUNDS[request.category] : request.category || '—';
-  return `<tr><td class="when">${esc(when(request.createdAt))}</td><td class="what">${esc(request.purpose || request.description || request.title || 'Llamada a Claude')}${request.operationPhase?`<small>${esc([phase(request),request.nicheName,request.cardTitle||request.cardId].filter(Boolean).join(' · '))}</small>`:''}${usage.observerReconciliation?.reason?`<small>Conciliada · ${esc(usage.observerReconciliation.reason)} · ${RESERVATION_DECIMALS.format(num(request.actualUsd))} USD</small>`:''}${request.chargedCycleStart&&request.chargedCycleStart!==request.cycleStart?`<small>Cargo en ciclo del ${esc(formatDate(request.chargedCycleStart,{year:true}))}</small>`:''}</td><td class="fund">${esc(category)}</td>
-   <td class="model">${esc(request.model || '—')}</td><td class="n" data-label="Entrada">${input === null ? '—' : tokens.format(input)}</td><td class="n" data-label="Salida">${output === null ? '—' : tokens.format(output)}</td><td class="n cost">${costLabel}${Number.isFinite(cost) && request.status !== 'released' && request.status !== 'reserved' ? ' <span class="usage-mobile-currency">USD</span>' : ''}</td></tr>`;
+  return `<tr><td class="when">${esc(when(request.createdAt))}</td><td class="what">${esc(request.purpose || request.description || request.title || trUI('Llamada a Claude'))}${request.operationPhase?`<small>${esc([phase(request),request.nicheName,request.cardTitle||request.cardId].filter(Boolean).join(' · '))}</small>`:''}${usage.observerReconciliation?.reason?`<small>${trUI("Conciliada ·")} ${esc(usage.observerReconciliation.reason)} · ${RESERVATION_DECIMALS.format(num(request.actualUsd))} USD</small>`:''}${request.chargedCycleStart&&request.chargedCycleStart!==request.cycleStart?`<small>${trUI("Cargo en ciclo del")} ${esc(formatDate(request.chargedCycleStart,{year:true}))}</small>`:''}</td><td class="fund">${esc(category)}</td>
+   <td class="model">${esc(request.model || '—')}</td><td class="n" data-label="${trUI("Entrada")}">${input === null ? '—' : tokens.format(input)}</td><td class="n" data-label="${trUI("Salida")}">${output === null ? '—' : tokens.format(output)}</td><td class="n cost">${costLabel}${Number.isFinite(cost) && request.status !== 'released' && request.status !== 'reserved' ? ' <span class="usage-mobile-currency">USD</span>' : ''}</td></tr>`;
  };
- const table=calls=>`<div class="table-scroll"><table class="usage-table"><thead><tr><th scope="col">Cuándo</th><th scope="col">Actividad</th><th scope="col">Partida</th><th scope="col">Modelo</th>
-   <th scope="col" class="n">Tokens de entrada</th><th scope="col" class="n">Tokens de salida</th><th scope="col" class="n">USD estimados</th>
+ const table=calls=>`<div class="table-scroll"><table class="usage-table"><thead><tr><th scope="col">${trUI("Cuándo")}</th><th scope="col">${trUI("Actividad")}</th><th scope="col">${trUI("Partida")}</th><th scope="col">${trUI("Modelo")}</th>
+   <th scope="col" class="n">${trUI("Tokens de entrada")}</th><th scope="col" class="n">${trUI("Tokens de salida")}</th><th scope="col" class="n">${trUI("USD estimados")}</th>
    </tr></thead><tbody>${calls.map(row).join('')}</tbody></table></div>`;
  const option=(value,label,selected)=>`<option value="${esc(value)}" ${selected===value?'selected':''}>${esc(label)}</option>`;
  const tools=recent.length?`<div class="secondary-tools">
-  <label>Buscar llamadas<input id="usage-search" type="search" data-focus-key="usage-search" value="${esc(usageFilters.query)}" placeholder="Nicho, ficha o actividad" maxlength="160"></label>
-  <label>Ciclo de cargo<select id="usage-cycle" data-focus-key="usage-cycle"><option value="">Todos</option>${cycles.map(key=>option(key,'Desde '+formatDate(key,{year:true}),usageFilters.cycle)).join('')}</select></label>
-  <label>Fase<select id="usage-phase" data-focus-key="usage-phase"><option value="">Todas</option>${[...Object.values(phases),'Sin fase'].map(key=>option(key,key,usageFilters.phase)).join('')}</select></label>
-  <label>Vista<select id="usage-mode" data-focus-key="usage-mode">${option('group','Por ejecución',usageFilters.mode)}${option('calls','Por llamada',usageFilters.mode)}</select></label>
- </div><p class="field-help">Últimas 50 llamadas. Las sumas solo incluyen las llamadas filtradas de este registro. La captación compartida queda sin asignar a fichas.</p>`:'';
+  <label>${trUI("Buscar llamadas")}<input id="usage-search" type="search" data-focus-key="usage-search" value="${esc(usageFilters.query)}" placeholder="${trUI("Nicho, ficha o actividad")}" maxlength="160"></label>
+  <label>${trUI("Ciclo de cargo")}<select id="usage-cycle" data-focus-key="usage-cycle"><option value="">${trUI("Todos")}</option>${cycles.map(key=>option(key,`${trUI("Desde")} `+formatDate(key,{year:true}),usageFilters.cycle)).join('')}</select></label>
+  <label>${trUI("Fase")}<select id="usage-phase" data-focus-key="usage-phase"><option value="">${trUI("Todas")}</option>${[...Object.values(phases),trUI('Sin fase')].map(key=>option(key,key,usageFilters.phase)).join('')}</select></label>
+  <label>${trUI("Vista")}<select id="usage-mode" data-focus-key="usage-mode">${option('group',trUI('Por ejecución'),usageFilters.mode)}${option('calls',trUI('Por llamada'),usageFilters.mode)}</select></label>
+ </div><p class="field-help">${trUI("Últimas 50 llamadas. Las sumas solo incluyen las llamadas filtradas de este registro. La captación compartida queda sin asignar a fichas.")}</p>`:'';
  const rollup=calls=>{
   const totals={known:0,held:0,unknown:0};
   for(const request of calls){
@@ -1596,46 +1598,46 @@ function renderUsageHistory(recent) {
    if(request.status==='reserved')totals.held+=num(request.reservedUsd??request.maxUsd);
    if(request.status==='released'&&request.usage?.observerRelease?.reconciliationStatus==='unconfirmed')totals.unknown+=num(request.maxUsd);
   }
-  return [`${fineAmount(totals.known)} registrado`,totals.held&&`${fineAmount(totals.held)} reservado`,totals.unknown&&`hasta ${fineAmount(totals.unknown)} liberado sin confirmar`].filter(Boolean).join(' · ');
+  return [`${fineAmount(totals.known)} ${trUI("registrado")}`,totals.held&&`${fineAmount(totals.held)} ${trUI("reservado")}`,totals.unknown&&`${trUI("hasta")} ${fineAmount(totals.unknown)} ${trUI("liberado sin confirmar")}`].filter(Boolean).join(' · ');
  };
  const group=([key,calls])=>{
-  const names=[...new Set(calls.map(phase))],title=names.join(' y ');
+  const names=[...new Set(calls.map(phase))],title=names.join(` ${trUI("y")} `);
   const phases=names.length<2?'':`<dl class="runlog budget-facts">${names.map(name=>`<div><dt>${esc(name)}</dt><dd>${rollup(calls.filter(call=>phase(call)===name))}</dd></div>`).join('')}</dl>`;
   const id=typeof key==='string'?key:calls[0].id;
-  return `<details class="usage-group" data-evidence="usage:${esc(id)}"><summary data-focus-key="usage:${esc(id)}"><strong>${esc(title)} · ${esc(when(calls[0].createdAt))}</strong><span>${integer(calls.length)} ${calls.length===1?'llamada':'llamadas'} · ${rollup(calls)}</span>${icon('chevron')}</summary>${phases}${table(calls)}</details>`;
+  return `<details class="usage-group" data-evidence="usage:${esc(id)}"><summary data-focus-key="usage:${esc(id)}"><strong>${esc(title)} · ${esc(when(calls[0].createdAt))}</strong><span>${integer(calls.length)} ${calls.length===1?trUI('llamada'):trUI('llamadas')} · ${rollup(calls)}</span>${icon('chevron')}</summary>${phases}${table(calls)}</details>`;
  };
  const content=grouped?shown.map(group).join(''):table(shown.flatMap(([,calls])=>calls));
- return `<section class="usage-history" aria-labelledby="usage-title"><div class="table-bar"><h2 id="usage-title" data-focus-key="usage:list" tabindex="-1"${page.total>page.limit?' aria-describedby="page-usage-range"':''}>Registro de llamadas</h2></div>
-  ${tools}${shown.length ? `${content}${renderListPagination(page,{list:'usage',label:grouped?'Páginas de ejecuciones':'Páginas de llamadas'})}<p class="cost-note">La entrada incluye tokens de caché.</p>` : `<p class="section-empty">${recent.length?'Ninguna llamada coincide con estos filtros.':'Sin llamadas registradas.'}</p>`}</section>`;
+ return `<section class="usage-history" aria-labelledby="usage-title"><div class="table-bar"><h2 id="usage-title" data-focus-key="usage:list" tabindex="-1"${page.total>page.limit?' aria-describedby="page-usage-range"':''}>${trUI("Registro de llamadas")}</h2></div>
+  ${tools}${shown.length ? `${content}${renderListPagination(page,{list:'usage',label:grouped?trUI('Páginas de ejecuciones'):trUI('Páginas de llamadas')})}<p class="cost-note">${trUI("La entrada incluye tokens de caché.")}</p>` : `<p class="section-empty">${recent.length?trUI('Ninguna llamada coincide con estos filtros.'):trUI('Sin llamadas registradas.')}</p>`}</section>`;
 }
 
-const RECEIPT_CAUSES={connection_error:'fallo de red o tiempo agotado',http_error:'error de Claude',unreadable_response:'respuesta ilegible',missing_usage:'sin datos de consumo',missing_web_search_usage:'sin recuento de búsquedas',invalid_usage:'consumo sin valorar',unpriced_usage:'consumo sin valorar',interrupted:'cargo pendiente tras interrupción'};
+const RECEIPT_CAUSES={connection_error:trUI('fallo de red o tiempo agotado'),http_error:trUI('error de Claude'),unreadable_response:trUI('respuesta ilegible'),missing_usage:trUI('sin datos de consumo'),missing_web_search_usage:trUI('sin recuento de búsquedas'),invalid_usage:trUI('consumo sin valorar'),unpriced_usage:trUI('consumo sin valorar'),interrupted:trUI('cargo pendiente tras interrupción')};
 function uncertainReservations(){
  const budget=snapshot?.budget;
  return [...array(budget?.uncertainReservations),...array(budget?.unconfirmedReleases)].filter(item=>item&&typeof item.id==='string'&&item.id);
 }
 function reservationHold(item){
- return item.released?`Liberada sin confirmar · máximo original ${fineAmount(item.maxUsd)}`:`${fineAmount(item.maxUsd)} retenidos`;
+ return item.released?`${trUI("Liberada sin confirmar · máximo original")} ${fineAmount(item.maxUsd)}`:`${fineAmount(item.maxUsd)} ${trUI("retenidos")}`;
 }
 function reservationCycle(item){
  const start=formatDate(item.cycleStart,{year:true}),end=formatDate(item.cycleEnd,{year:true});
  if(!start||!end)return '';
- return `Ciclo de origen del ${start} al ${end}${snapshot.budget.cycleStart&&snapshot.budget.cycleStart!==item.cycleStart?'. Un cargo confirmado se imputará al ciclo vigente.':''}`;
+ return `${trUI("Ciclo de origen del")} ${start} ${trUI("al")} ${end}${snapshot.budget.cycleStart&&snapshot.budget.cycleStart!==item.cycleStart?trUI('. Un cargo confirmado se imputará al ciclo vigente.'):''}`;
 }
 function renderUncertainReservations(){
  const list=uncertainReservations();
  if(!list.length)return '';
- const detail=item=>[esc(Object.hasOwn(FUNDS,item.category)?FUNDS[item.category]:'Sin partida'),reservationHold(item),esc(typeof item.cause==='string'&&Object.hasOwn(RECEIPT_CAUSES,item.cause)?RECEIPT_CAUSES[item.cause]:'cargo sin confirmar'),esc(dateText(item.createdAt)),esc(reservationCycle(item))].filter(Boolean).join(' · ');
- return `<section class="uncertain" aria-labelledby="uncertain-title"><div class="table-bar"><h2 id="uncertain-title" tabindex="-1" data-focus-key="uncertain-title">Reservas sin confirmar</h2></div><p class="panel-note">Comprueba el cargo en Anthropic.</p><ul class="uncertain-list">${list.map(item=>`<li><div><strong>${esc(item.purpose||'Llamada a Claude')}</strong><span>${detail(item)}</span></div><button class="button small" data-release-reservation="${esc(item.id)}" data-focus-key="release:${esc(item.id)}">Conciliar</button></li>`).join('')}</ul></section>`;
+ const detail=item=>[esc(Object.hasOwn(FUNDS,item.category)?FUNDS[item.category]:trUI('Sin partida')),reservationHold(item),esc(typeof item.cause==='string'&&Object.hasOwn(RECEIPT_CAUSES,item.cause)?RECEIPT_CAUSES[item.cause]:trUI('cargo sin confirmar')),esc(dateText(item.createdAt)),esc(reservationCycle(item))].filter(Boolean).join(' · ');
+ return `<section class="uncertain" aria-labelledby="uncertain-title"><div class="table-bar"><h2 id="uncertain-title" tabindex="-1" data-focus-key="uncertain-title">${trUI("Reservas sin confirmar")}</h2></div><p class="panel-note">${trUI("Comprueba el cargo en Anthropic.")}</p><ul class="uncertain-list">${list.map(item=>`<li><div><strong>${esc(item.purpose||trUI('Llamada a Claude'))}</strong><span>${detail(item)}</span></div><button class="button small" data-release-reservation="${esc(item.id)}" data-focus-key="release:${esc(item.id)}">${trUI("Conciliar")}</button></li>`).join('')}</ul></section>`;
 }
 function openReservationRelease(id){
  const item=uncertainReservations().find(entry=>entry.id===id);if(!item)return;
  reservationReleasing={id:item.id,released:item.released===true};
- $('#reservation-summary').innerHTML=[esc(item.purpose||'Llamada a Claude'),reservationHold(item),esc(reservationCycle(item))].filter(Boolean).join(' · ');
+ $('#reservation-summary').innerHTML=[esc(item.purpose||trUI('Llamada a Claude')),reservationHold(item),esc(reservationCycle(item))].filter(Boolean).join(' · ');
  $('#reservation-release-option').disabled=$('#reservation-release-option').hidden=reservationReleasing.released;
  $('#reservation-decision').value='charge';updateReservationDecision();
  $('#reservation-request-id').hidden=!item.requestId;
- $('#reservation-request-id').textContent=item.requestId?`Solicitud de Anthropic ${item.requestId}`:'';
+ $('#reservation-request-id').textContent=item.requestId?`${trUI("Solicitud de Anthropic")} ${item.requestId}`:'';
  $('#reservation-cost').value='';
  $('#reservation-reason').value='';$('#reservation-error').hidden=true;$('#reservation-submit').disabled=false;
  openDialog('reservation-dialog');
@@ -1643,7 +1645,7 @@ function openReservationRelease(id){
 /** One tank: its width is its limit as a share of the cycle's, and inside it spent, reserved and free are exact shares of that limit. */
 function renderTank(name,{limit,spent,reserved,free},total){
  const share=(value,of)=>`${Math.min(100,Math.max(0,Math.round(value/of*10000)/100))}%`;
- return `<div class="tank" style="width:${share(limit,total)}" role="img" aria-label="${esc(name)}: gastado ${usd(spent)} USD, reservado ${usd(reserved)} USD, libre ${usd(free)} USD de ${usd(limit)} USD"><span class="spent" style="width:${share(spent,limit)}"></span><span class="reserved" style="width:${share(reserved,limit)}"></span></div>`;
+ return `<div class="tank" style="width:${share(limit,total)}" role="img" aria-label="${esc(name)}${trUI(": gastado")} ${usd(spent)} ${trUI("USD, reservado")} ${usd(reserved)} ${trUI("USD, libre")} ${usd(free)} ${trUI("USD de")} ${usd(limit)} USD"><span class="spent" style="width:${share(spent,limit)}"></span><span class="reserved" style="width:${share(reserved,limit)}"></span></div>`;
 }
 /** Retarget the painted portions of each tank while the figures and the table layout update immediately. */
 function replaceBudgetContents(content,markup){
@@ -1692,42 +1694,42 @@ function renderCohort(){
  const when=report?dateText(report.asOf,{time:true,year:true}):'';
  const total=report?.allocationMicroUsd||{};
  const diagnostic=[
-  ['Coste directo',total.direct],['Captación repartida',total.shared],['Trabajo sin ficha',total.noCard],
-  ['Sin datos para repartir',total.unallocated],['Sin vínculo a operación',total.unlinked],['Otros gastos, incluida simulación',total.other]
+  [trUI('Coste directo'),total.direct],[trUI('Captación repartida'),total.shared],[trUI('Trabajo sin ficha'),total.noCard],
+  [trUI('Sin datos para repartir'),total.unallocated],[trUI('Sin vínculo a operación'),total.unlinked],[trUI('Otros gastos, incluida simulación'),total.other]
  ].map(([label,micro])=>'<div><dt>'+label+'</dt><dd>'+fineAmount(num(micro)/1e6)+'</dd></div>').join('');
  const rows=array(report?.cards).map(card=>{
-  const label=card.integralUsd==null?'Coste incompleto':fineAmount(card.integralUsd)+(card.withinTarget?' · Dentro del objetivo':' · Supera 1 USD');
+  const label=card.integralUsd==null?trUI('Coste incompleto'):fineAmount(card.integralUsd)+(card.withinTarget?` ${trUI("· Dentro del objetivo")}`:` ${trUI("· Supera 1 USD")}`);
   return '<li><a href="'+caseHref(card.id,'history')+'" data-view="opportunities" data-open-opportunity="'+esc(card.id)+'">'+esc(card.title||card.id)+'</a>'+
-   '<p>'+label+' · Directo '+fineAmount(card.directUsd)+' · Compartido '+fineAmount(card.sharedUsd)+'</p></li>';
+   '<p>'+label+` ${trUI("· Directo")} `+fineAmount(card.directUsd)+` ${trUI("· Compartido")} `+fineAmount(card.sharedUsd)+'</p></li>';
  }).join('');
- const result=!report?'<p>'+esc(match?.error||(match?.pending?'Calculando…':''))+'</p>':
-  '<p><strong>'+integer(report.approvalsWithinTarget)+' de 5 fichas dentro del objetivo</strong> · '+integer(report.approvals)+' aprobadas · '+integer(report.approvalsMissingCost)+' con coste incompleto</p>'+
-  '<p>Gasto de señales identificado · '+fineAmount(report.signalWorkUsd)+' · Coste global por aprobación · '+(report.costPerApprovalUsd==null?'Sin calcular':fineAmount(report.costPerApprovalUsd))+'</p>'+
-  '<p class="source-note">Corte del '+esc(when)+'. Se cuentan las aprobaciones vigentes registradas desde la fecha elegida. El promedio incluye trabajo sin ficha. Sin aprobaciones o con cargos sin vincular queda sin calcular.</p>'+
+ const result=!report?'<p>'+esc(match?.error||(match?.pending?trUI('Calculando…'):''))+'</p>':
+  '<p><strong>'+integer(report.approvalsWithinTarget)+` ${trUI("de 5 fichas dentro del objetivo")}</strong> · `+integer(report.approvals)+` ${trUI("aprobadas ·")} `+integer(report.approvalsMissingCost)+` ${trUI("con coste incompleto")}</p>`+
+  `<p>${trUI("Gasto de señales identificado ·")} `+fineAmount(report.signalWorkUsd)+` ${trUI("· Coste global por aprobación ·")} `+(report.costPerApprovalUsd==null?trUI('Sin calcular'):fineAmount(report.costPerApprovalUsd))+'</p>'+
+  `<p class="source-note">${trUI("Corte del")} `+esc(when)+`${trUI(". Se cuentan las aprobaciones vigentes registradas desde la fecha elegida. El promedio incluye trabajo sin ficha. Sin aprobaciones o con cargos sin vincular queda sin calcular.")}</p>`+
   (rows?'<ul>'+rows+'</ul>':'')+'<dl class="runlog budget-facts">'+diagnostic+'</dl>'+
-  '<p>Registro completo · '+fineAmount(report.ledgerUsd)+' · Reservado · '+fineAmount(report.reservedUsd)+' · Liberado sin confirmar, hasta '+fineAmount(report.unconfirmedUsd)+'</p>';
- return '<details class="fold cohort" data-evidence="cohort"><summary data-focus-key="cohort">Coste por ficha aprobada '+icon('chevron')+'</summary>'+
-  '<p>Objetivo de Assay · 5 fichas con tres orígenes, informe respaldado y aprobación para cinco entrevistas, por un máximo de 1 USD cada una.</p>'+
+  `<p>${trUI("Registro completo ·")} `+fineAmount(report.ledgerUsd)+` ${trUI("· Reservado ·")} `+fineAmount(report.reservedUsd)+` ${trUI("· Liberado sin confirmar, hasta")} `+fineAmount(report.unconfirmedUsd)+'</p>';
+ return `<details class="fold cohort" data-evidence="cohort"><summary data-focus-key="cohort">${trUI("Coste por ficha aprobada")} `+icon('chevron')+'</summary>'+
+  `<p>${trUI("Objetivo de Assay · 5 fichas con tres orígenes, informe respaldado y aprobación para cinco entrevistas, por un máximo de 1 USD cada una.")}</p>`+
   '<div class="run-actions"><label>Desde (UTC) <input type="date" id="cohort-since" data-focus-key="cohort-since" value="'+esc(cohortSince)+'" max="'+new Date().toISOString().slice(0,10)+'"></label>'+
   '<button class="button small" data-action="cohort" data-focus-key="cohort-run" '+(!cohortSince||match?.pending?'disabled':'')+'>Calcular</button></div>'+
   '<div tabindex="-1" data-focus-key="cohort-result" role="status">'+result+'</div>'+
-  '<p class="source-note">La captación se distribuye por entradas analizadas en cada nicho y entre fichas beneficiarias distintas. Se conserva el gasto histórico sin traza fuera del coste individual.</p></details>';
+  `<p class="source-note">${trUI("La captación se distribuye por entradas analizadas en cada nicho y entre fichas beneficiarias distintas. Se conserva el gasto histórico sin traza fuera del coste individual.")}</p></details>`;
 }
 function renderResearchOutcomes(counts){
  if(!counts?.total)return '';
  const {total,legacy,withCitations,supported,comparablePairs,verdictChanges,contradictions,reviewedContradictions}=counts;
- const ratio=(n,d)=>d?integer(n)+' de '+integer(d):'Sin casos';
+ const ratio=(n,d)=>d?integer(n)+` ${trUI("de")} `+integer(d):trUI('Sin casos');
  const rows=[
-  ['Informes con citas externas admitidas',ratio(withCitations,total-legacy)],
-  ['Informes con una cita que respalda la conclusión',ratio(supported,total-legacy)],
-  ['Cambios de conclusión al repetir la misma investigación',ratio(verdictChanges,comparablePairs)],
-  ['Contradicciones resueltas manteniendo el criterio del informe',ratio(reviewedContradictions,contradictions)],
+  [trUI('Informes con citas externas admitidas'),ratio(withCitations,total-legacy)],
+  [trUI('Informes con una cita que respalda la conclusión'),ratio(supported,total-legacy)],
+  [trUI('Cambios de conclusión al repetir la misma investigación'),ratio(verdictChanges,comparablePairs)],
+  [trUI('Contradicciones resueltas manteniendo el criterio del informe'),ratio(reviewedContradictions,contradictions)],
  ];
  return `<details class="fold budget-runtime" data-evidence="research-outcomes">
-  <summary data-focus-key="research-outcomes">Evidencia de las investigaciones ${icon('chevron')}</summary>
-  <p class="source-note">Histórico de fichas reales, incluidas las descartadas. De ${integer(total)} informes guardados, ${integer(legacy)} son anteriores a la verificación de citas y quedan fuera del cálculo.</p>
+  <summary data-focus-key="research-outcomes">${trUI("Evidencia de las investigaciones")} ${icon('chevron')}</summary>
+  <p class="source-note">${trUI("Histórico de fichas reales, incluidas las descartadas. De")} ${integer(total)} ${trUI("informes guardados,")} ${integer(legacy)} ${trUI("son anteriores a la verificación de citas y quedan fuera del cálculo.")}</p>
   <dl class="runlog budget-facts">${rows.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
-  <p class="source-note">Solo se comparan dos informes consecutivos con respaldo sobre la misma tarea. Una prueba manual puede contradecir un informe sin cambiar su conclusión.</p>
+  <p class="source-note">${trUI("Solo se comparan dos informes consecutivos con respaldo sobre la misma tarea. Una prueba manual puede contradecir un informe sin cambiar su conclusión.")}</p>
  </details>`;
 }
 function renderBudget(){
@@ -1735,37 +1737,37 @@ function renderBudget(){
  const amounts=(source,fallbackLimit=0)=>{const limit=num(source?.limitUsd,fallbackLimit),spent=Math.max(0,num(source?.spentUsd)),reserved=Math.max(0,num(source?.reservedUsd));return {limit,spent,reserved,free:Math.max(0,source?.remainingUsd!=null?num(source.remainingUsd):limit-spent-reserved),exhausted:source?.exhausted===true};};
  const total=amounts(budget),funds=Object.entries(FUNDS).map(([id,name])=>({name,...amounts(budget.categories?.[id])})).filter(fund=>fund.limit>0);
  const pilot=budget.pilot,recent=array(budget.recent),cycleValid=isCycleValid();
- const row=(name,fund,scope='row')=>`<tr><th scope="${scope}">${name}${fund.exhausted?' <span class="run-state" data-status="failed">agotada</span>':''}</th><td class="tank-cell">${renderTank(name,fund,total.limit)}</td><td class="n" data-label="Gastado">${usd(fund.spent)}</td><td class="n" data-label="Reservado">${usd(fund.reserved)}</td><td class="n" data-label="Libre">${usd(fund.free)}</td><td class="n" data-label="Límite">${usd(fund.limit)}</td></tr>`;
- const settings=`<button class="button small" data-action="settings" data-settings-focus="budget" data-focus-key="budget-settings">Ajustar presupuesto</button>`;
- const deposit=total.limit>0?`<ul class="legend" aria-label="Leyenda del presupuesto"><li><span class="swatch tank-spent" aria-hidden="true"></span>Gastado</li><li><span class="swatch tank-reserved" aria-hidden="true"></span>Reservado</li><li><span class="swatch tank-free" aria-hidden="true"></span>Libre</li></ul>
-  <div class="table-scroll"><table class="deposit-table"><thead><tr><th scope="col">Partida</th><th scope="col"><span class="sr-only">Distribución</span></th><th scope="col" class="n"><span class="swatch tank-spent" aria-hidden="true"></span>Gastado</th><th scope="col" class="n"><span class="swatch tank-reserved" aria-hidden="true"></span>Reservado</th><th scope="col" class="n"><span class="swatch tank-free" aria-hidden="true"></span>Libre</th><th scope="col" class="n">Límite</th></tr></thead><tbody>${funds.map(fund=>row(fund.name,fund)).join('')}</tbody><tfoot>${row('Ciclo',total)}</tfoot></table></div><p class="cost-note">Importes estimados en USD.</p>`
-  :'<p class="section-empty">Sin presupuesto configurado</p>';
+ const row=(name,fund,scope='row')=>`<tr><th scope="${scope}">${name}${fund.exhausted?` <span class="run-state" data-status="failed">${trUI("agotada")}</span>`:''}</th><td class="tank-cell">${renderTank(name,fund,total.limit)}</td><td class="n" data-label="${trUI("Gastado")}">${usd(fund.spent)}</td><td class="n" data-label="${trUI("Reservado")}">${usd(fund.reserved)}</td><td class="n" data-label="${trUI("Libre")}">${usd(fund.free)}</td><td class="n" data-label="${trUI("Límite")}">${usd(fund.limit)}</td></tr>`;
+ const settings=`<button class="button small" data-action="settings" data-settings-focus="budget" data-focus-key="budget-settings">${trUI("Ajustar presupuesto")}</button>`;
+ const deposit=total.limit>0?`<ul class="legend" aria-label="${trUI("Leyenda del presupuesto")}"><li><span class="swatch tank-spent" aria-hidden="true"></span>${trUI("Gastado")}</li><li><span class="swatch tank-reserved" aria-hidden="true"></span>${trUI("Reservado")}</li><li><span class="swatch tank-free" aria-hidden="true"></span>${trUI("Libre")}</li></ul>
+  <div class="table-scroll"><table class="deposit-table"><thead><tr><th scope="col">${trUI("Partida")}</th><th scope="col"><span class="sr-only">${trUI("Distribución")}</span></th><th scope="col" class="n"><span class="swatch tank-spent" aria-hidden="true"></span>${trUI("Gastado")}</th><th scope="col" class="n"><span class="swatch tank-reserved" aria-hidden="true"></span>${trUI("Reservado")}</th><th scope="col" class="n"><span class="swatch tank-free" aria-hidden="true"></span>${trUI("Libre")}</th><th scope="col" class="n">${trUI("Límite")}</th></tr></thead><tbody>${funds.map(fund=>row(fund.name,fund)).join('')}</tbody><tfoot>${row(trUI('Ciclo'),total)}</tfoot></table></div><p class="cost-note">${trUI("Importes estimados en USD.")}</p>`
+  :`<p class="section-empty">${trUI("Sin presupuesto configurado")}</p>`;
  const elapsed=budget.cycleStart?(Date.now()-new Date(budget.cycleStart).getTime())/86400000:0;
  const totalDays=budget.cycleStart&&budget.cycleEnd?(new Date(budget.cycleEnd)-new Date(budget.cycleStart))/86400000:0;
  const projection=budget.projectionUsd??(cycleValid&&elapsed>=1&&total.spent>0?total.spent/elapsed*totalDays:null);
  const figure=value=>`<span class="num">${usd(value)}</span>`;
  // The mode asked for and what Claude can do now are two things: with Claude chosen but not available, both are said.
  const claude=claudeStatus(),stopReason=String(claude.reason||claude.label).replace(/\.$/,'');
- const lifeStopped=world.mode==='claude'&&claude.state==='off'?`<span class="run-state" data-status="stopped">no disponible: ${esc(stopReason.charAt(0).toLowerCase()+stopReason.slice(1))}</span>`:'';
- const period=budget.cycleStart&&budget.cycleEnd?`<span>${esc(dateText(budget.cycleStart))} — ${esc(dateText(budget.cycleEnd))}</span>${budget.billingDay!=null?`<span>Renueva el ${esc(budget.billingDay)} de cada mes</span>`:''}${cycleValid?'':'<span class="run-state" data-status="failed">No vigente</span>'}`:'<span>Sin configurar</span>';
+ const lifeStopped=world.mode==='claude'&&claude.state==='off'?`<span class="run-state" data-status="stopped">${trUI("no disponible:")} ${esc(stopReason.charAt(0).toLowerCase()+stopReason.slice(1))}</span>`:'';
+ const period=budget.cycleStart&&budget.cycleEnd?`<span>${esc(dateText(budget.cycleStart))} — ${esc(dateText(budget.cycleEnd))}</span>${budget.billingDay!=null?`<span>${trUI("Renueva el")} ${esc(budget.billingDay)} ${trUI("de cada mes")}</span>`:''}${cycleValid?'':`<span class="run-state" data-status="failed">${trUI("No vigente")}</span>`}`:`<span>${trUI("Sin configurar")}</span>`;
  const facts=[
   // A pilot that is off has nothing to count.
-  !pilot||typeof pilot!=='object'?null:pilot.enabled===false?['Piloto','<span>Desactivado</span>']:['Piloto',`<span>${pilot.exhausted||pilot.timeExhausted?'Terminado':'Activo'}</span>${Number.isFinite(pilot.limitUsd)?`<span>${figure(pilot.spentUsd)} de ${figure(pilot.limitUsd)} USD</span>`:''}${Number.isFinite(pilot.limitMs)?`<span><span class="num">${Math.floor(num(pilot.activeMs)/3600000)}</span> h <span class="num">${Math.floor(num(pilot.activeMs)%3600000/60000)}</span> min de <span class="num">${pilot.limitMs/3600000}</span> h activas</span>`:''}`],
-  ['Modo',`<span>${world.mode==='claude'?'Con Claude':'Local, sin Claude'}</span>${lifeStopped}<button class="text-button" data-action="${world.mode==='claude'||claudeReady()?'toggle-mode':'settings'}" data-focus-key="budget-mode" ${modeBusy?'disabled':''}>${world.mode==='claude'?'Usar modo local':claudeReady()?'Activar Claude':'Configurar Claude'}</button>`],
+  !pilot||typeof pilot!=='object'?null:pilot.enabled===false?[trUI('Piloto'),`<span>${trUI("Desactivado")}</span>`]:[trUI('Piloto'),`<span>${pilot.exhausted||pilot.timeExhausted?trUI('Terminado'):trUI('Activo')}</span>${Number.isFinite(pilot.limitUsd)?`<span>${figure(pilot.spentUsd)} ${trUI("de")} ${figure(pilot.limitUsd)} USD</span>`:''}${Number.isFinite(pilot.limitMs)?`<span><span class="num">${Math.floor(num(pilot.activeMs)/3600000)}</span> h <span class="num">${Math.floor(num(pilot.activeMs)%3600000/60000)}</span> ${trUI("min de")} <span class="num">${pilot.limitMs/3600000}</span> ${trUI("h activas")}</span>`:''}`],
+  [trUI('Modo'),`<span>${world.mode==='claude'?trUI('Con Claude'):trUI('Local, sin Claude')}</span>${lifeStopped}<button class="text-button" data-action="${world.mode==='claude'||claudeReady()?'toggle-mode':'settings'}" data-focus-key="budget-mode" ${modeBusy?'disabled':''}>${world.mode==='claude'?trUI('Usar modo local'):claudeReady()?trUI('Activar Claude'):trUI('Configurar Claude')}</button>`],
  ].filter(Boolean);
  return `<div class="budget-workspace">
   <section class="deposits" aria-labelledby="deposits-title">
-   <div class="table-bar"><h2 id="deposits-title" tabindex="-1" data-focus-key="deposits-title">Presupuesto del ciclo</h2>${settings}</div>
-   <dl class="runlog budget-period"><div><dt>Vigencia</dt><dd>${period}</dd></div></dl>
-   ${total.limit>0?`<p class="budget-balance"><strong>${figure(total.free)} USD</strong><span>libres de ${figure(total.limit)} USD</span></p>`:''}
-   ${projection!=null?`<p class="budget-projection">Previsión al cierre <strong>${figure(projection)} USD</strong></p>`:''}
+   <div class="table-bar"><h2 id="deposits-title" tabindex="-1" data-focus-key="deposits-title">${trUI("Presupuesto del ciclo")}</h2>${settings}</div>
+   <dl class="runlog budget-period"><div><dt>${trUI("Vigencia")}</dt><dd>${period}</dd></div></dl>
+   ${total.limit>0?`<p class="budget-balance"><strong>${figure(total.free)} USD</strong><span>${trUI("libres de")} ${figure(total.limit)} USD</span></p>`:''}
+   ${projection!=null?`<p class="budget-projection">${trUI("Previsión al cierre")} <strong>${figure(projection)} USD</strong></p>`:''}
    ${deposit}
   </section>
   ${renderUncertainReservations()}
   ${renderCohort()}
   ${renderResearchOutcomes(budget.researchOutcomes)}
   <details class="fold budget-runtime" data-evidence="budget-runtime">
-   <summary data-focus-key="budget-runtime">Modo y piloto de Simulación ${icon('chevron')}</summary>
+   <summary data-focus-key="budget-runtime">${trUI("Modo y piloto de Simulación")} ${icon('chevron')}</summary>
    <dl class="runlog budget-facts">${facts.map(([name,content])=>`<div><dt>${name}</dt><dd>${content}</dd></div>`).join('')}</dl>
   </details>
   ${renderUsageHistory(recent)}
@@ -1774,10 +1776,10 @@ function renderBudget(){
 
 function renderResident() {
  const summary=snapshot.world.agents.find(a=>a.id===selectedResident);
- const heading=agent=>`<div class="drawer-person">${avatar(agent)}<div><h2 id="resident-drawer-title">${esc(agent.name)}</h2><p>${esc(agent.age?`${agent.age} años · `:'')}${esc(agent.occupation||'Habitante de Puerto Claro')}</p></div></div>`;
+ const heading=agent=>`<div class="drawer-person">${avatar(agent)}<div><h2 id="resident-drawer-title">${esc(agent.name)}</h2><p>${esc(agent.age?`${agent.age} ${trUI("años ·")} `:'')}${esc(agent.occupation||trUI('Habitante de Puerto Claro'))}</p></div></div>`;
  if(snapshot.view&&residentDetail?.agent?.id!==selectedResident){
   if(!summary)return;
-  $('#resident-detail').innerHTML=`${heading(summary)}<p role="status">${residentError?`${esc(residentError)} <button class="text-button" data-action="resident-reload">Reintentar</button>`:'Cargando perfil…'}</p>`;
+  $('#resident-detail').innerHTML=`${heading(summary)}<p role="status">${residentError?`${esc(residentError)} <button class="text-button" data-action="resident-reload">${trUI("Reintentar")}</button>`:trUI('Cargando perfil…')}</p>`;
   return;
  }
  const agent = snapshot.view?{...residentDetail?.agent,...summary}:summary;
@@ -1785,9 +1787,9 @@ function renderResident() {
  const relationships = Object.entries(agent.relationships||{}).sort((a,b)=>num(b[1])-num(a[1])).slice(0,6);
  const need = (label,value) => {const score=Math.min(100,Math.max(0,num(value,0)));return `<div><div class="need-label"><span>${label}</span><span class="num">${Math.round(score)} %</span></div><div class="need-bar" role="img" aria-label="${label}: ${Math.round(score)} %"><span style="width:${score}%"></span></div></div>`;};
  const tags = values => array(values).length?`<div class="tag-list">${array(values).map(value=>`<span class="tag">${esc(value)}</span>`).join('')}</div>`:'';
- $('#resident-detail').innerHTML = `${heading(agent)}${agent.bio||agent.origin?`<p class="drawer-bio overflow-text">${esc(agent.bio||agent.origin)}</p>`:''}<p class="drawer-location">${icon('pin')}<span>${esc(placeLabel(agent.location))} · ${esc(agent.activity||'Disponible')}</span></p>${tags(agent.personality)}<button class="button primary drawer-action" data-action="resident-intervention">Intervenir con ${esc(String(agent.name||'').split(' ')[0]||'este habitante')}</button><section class="drawer-section"><h3>Estado</h3><div class="needs">${need('Energía',agent.energy)}${need('Hambre',agent.hunger)}${need('Social',agent.social)}</div><p class="field-help">Saldo: <span class="num">${usd(num(agent.moneyCents)/100)}</span> €</p></section><section class="drawer-section"><h3>Objetivos</h3>${array(agent.goals).length?`<ul class="drawer-list">${agent.goals.map(g=>`<li>${esc(typeof g==='object'?g.text||g.title||g.description:g)}</li>`).join('')}</ul>`:'<p class="drawer-empty">Sin objetivos</p>'}${tags(agent.interests)}</section><section class="drawer-section"><h3>Recuerdos</h3>${array(agent.memories).length?array(agent.memories).slice(-6).reverse().map(m=>`<article class="memory"><p class="overflow-text">${esc(m.text)}</p><small>${esc(m.simTime?dateText(m.simTime):'Sin fecha')}</small></article>`).join(''):'<p class="drawer-empty">Sin recuerdos</p>'}</section><section class="drawer-section"><h3>Relaciones</h3>${relationships.length?relationships.map(([id,value])=>{const person=snapshot.world.agents.find(a=>a.id===id);return `<button class="relationship-row" data-resident="${esc(id)}">${avatar(person||{id,name:agentName(id)})}<span>${esc(agentName(id))}</span><span>${esc(relationshipLabel(value))}</span></button>`;}).join(''):'<p class="drawer-empty">Sin relaciones</p>'}</section>${renderResidentTools(agent)}${renderLearning(agent)}`;
+ $('#resident-detail').innerHTML = `${heading(agent)}${agent.bio||agent.origin?`<p class="drawer-bio overflow-text">${esc(agent.bio||agent.origin)}</p>`:''}<p class="drawer-location">${icon('pin')}<span>${esc(placeLabel(agent.location))} · ${esc(agent.activity||trUI('Disponible'))}</span></p>${tags(agent.personality)}<button class="button primary drawer-action" data-action="resident-intervention">${trUI("Intervenir con")} ${esc(String(agent.name||'').split(' ')[0]||trUI('este habitante'))}</button><section class="drawer-section"><h3>${trUI("Estado")}</h3><div class="needs">${need(trUI('Energía'),agent.energy)}${need(trUI('Hambre'),agent.hunger)}${need('Social',agent.social)}</div><p class="field-help">Saldo: <span class="num">${usd(num(agent.moneyCents)/100)}</span> €</p></section><section class="drawer-section"><h3>${trUI("Objetivos")}</h3>${array(agent.goals).length?`<ul class="drawer-list">${agent.goals.map(g=>`<li>${esc(typeof g==='object'?g.text||g.title||g.description:g)}</li>`).join('')}</ul>`:`<p class="drawer-empty">${trUI("Sin objetivos")}</p>`}${tags(agent.interests)}</section><section class="drawer-section"><h3>${trUI("Recuerdos")}</h3>${array(agent.memories).length?array(agent.memories).slice(-6).reverse().map(m=>`<article class="memory"><p class="overflow-text">${esc(m.text)}</p><small>${esc(m.simTime?dateText(m.simTime):trUI('Sin fecha'))}</small></article>`).join(''):`<p class="drawer-empty">${trUI("Sin recuerdos")}</p>`}</section><section class="drawer-section"><h3>${trUI("Relaciones")}</h3>${relationships.length?relationships.map(([id,value])=>{const person=snapshot.world.agents.find(a=>a.id===id);return `<button class="relationship-row" data-resident="${esc(id)}">${avatar(person||{id,name:agentName(id)})}<span>${esc(agentName(id))}</span><span>${esc(relationshipLabel(value))}</span></button>`;}).join(''):`<p class="drawer-empty">${trUI("Sin relaciones")}</p>`}</section>${renderResidentTools(agent)}${renderLearning(agent)}`;
 }
-function relationshipLabel(value){const n=num(typeof value==='object'?value.value||value.score:value);return n>65?'Gran cercanía':n>30?'Buena relación':n<0?'Cierta tensión':'Se van conociendo';}
+function relationshipLabel(value){const n=num(typeof value==='object'?value.value||value.score:value);return n>65?trUI('Gran cercanía'):n>30?trUI('Buena relación'):n<0?trUI('Cierta tensión'):trUI('Se van conociendo');}
 
 async function loadResident(id) {
  if(!snapshot?.view||residentRequest?.id===id)return;
@@ -1852,12 +1854,12 @@ function renderModelCatalog({reset=false}={}){
  const unsupported=array(models).filter(model=>model.supported!==true);
  const option=model=>`<option value="${esc(model.id)}">${esc(model.name)}</option>`;
  const available=supported.map(option).join('');
- const unavailable=unsupported.length?`<optgroup label="No compatibles con Assay" disabled>${unsupported.map(option).join('')}</optgroup>`:'';
+ const unavailable=unsupported.length?`<optgroup label="${trUI("No compatibles con Assay")}" disabled>${unsupported.map(option).join('')}</optgroup>`:'';
  for(const [id,key,fallback] of MODEL_FIELDS){
   const field=$('#'+id);
   const selected=(!reset&&field.value)||connection[key]||(key==='lifeModel'&&connection.model)||fallback;
   const matches=supported.some(model=>model.id===selected);
-  const hint=unsupported.some(model=>model.id===selected)?' · No compatible':models?' · Fuera del catálogo':'';
+  const hint=unsupported.some(model=>model.id===selected)?` ${trUI("· No compatible")}`:models?` ${trUI("· Fuera del catálogo")}`:'';
   field.innerHTML=(matches?'':`<option value="${esc(selected)}" selected disabled>${esc(selected+hint)}</option>`)+available+unavailable;
   field.value=selected;
   field.disabled=!supported.length;
@@ -1866,8 +1868,8 @@ function renderModelCatalog({reset=false}={}){
  const load=$('#load-models');
  load.disabled=Boolean(pending)||!hasKey;
  load.setAttribute('aria-busy',String(Boolean(pending)));
- load.textContent=pending?'Cargando…':models?'Actualizar modelos':error?'Reintentar':'Cargar modelos';
- $('#models-status').textContent=error||(pending||supported.length?'':models?'Sin modelos compatibles.':hasKey?'':'Introduce la clave.');
+ load.textContent=pending?trUI('Cargando…'):models?trUI('Actualizar modelos'):error?trUI('Reintentar'):trUI('Cargar modelos');
+ $('#models-status').textContent=error||(pending||supported.length?'':models?trUI('Sin modelos compatibles.'):hasKey?'':trUI('Introduce la clave.'));
 }
 
 async function loadModelCatalog(){
@@ -1880,7 +1882,7 @@ async function loadModelCatalog(){
  request.pending=api('/api/settings/models',{method:'POST',body:key?{apiKey:key}:{}}).then(result=>{
   if(modelCatalog!==request)return null;
   if(!Array.isArray(result?.models)){
-   request.error='No se pudo leer el catálogo de Anthropic.';
+   request.error=trUI('No se pudo leer el catálogo de Anthropic.');
    return null;
   }
   request.models=result.models;
@@ -1947,30 +1949,30 @@ function openSettings(focus=null) {
  editingSettingsRevision=connection.settingsRevision;
  const alternative=connection.provider&&connection.provider!=='anthropic';
  $('#anthropic-controls').hidden=Boolean(alternative||connection.demo);
- $('#provider-info').textContent=connection.demo?'Esta demo no usa credenciales.':alternative?
-  connection.providerLabel+' · '+connection.lifeModel+'. Configurado en .env. '+(connection.webReady?'Investigación con citas activada mediante Anthropic.':'La investigación con citas requiere activar Anthropic por separado.') :
-  'Claude usa la clave de Anthropic. Para usar OpenAI, Gemini u Ollama, elige ASSAY_PROVIDER en .env. En Presupuesto, asigna un límite antes de empezar.';
+ $('#provider-info').textContent=connection.demo?trUI('Esta demo no usa credenciales.'):alternative?
+  connection.providerLabel+' · '+connection.lifeModel+`${trUI(". Configurado en .env.")} `+(connection.webReady?trUI('Investigación con citas activada mediante Anthropic.'):trUI('La investigación con citas requiere activar Anthropic por separado.')) :
+  trUI('Claude usa la clave de Anthropic. Para usar OpenAI, Gemini u Ollama, elige ASSAY_PROVIDER en .env. En Presupuesto, asigna un límite antes de empezar.');
  // Without credentials Reddit is searched inside the owner's Chrome when OpenCLI is installed. The section says
  // which way it goes, and folds the fields of the application while the other way is the one in use.
  const chrome=!reddit&&connection.redditVia==='opencli',missing=!reddit&&!chrome&&connection.redditVia===null;
  // The credentials of Reddit are write-only, like the key: the server only says whether they are saved.
  $('#reddit-client-id').value='';$('#reddit-client-secret').value='';
- $('#reddit-client-id').placeholder=$('#reddit-client-secret').placeholder=reddit?'Guardado':'';
- $('#reddit-state').textContent=reddit?'Configurado':chrome?'Por Chrome':'Sin configurar';
+ $('#reddit-client-id').placeholder=$('#reddit-client-secret').placeholder=reddit?trUI('Guardado'):'';
+ $('#reddit-state').textContent=reddit?trUI('Configurado'):chrome?trUI('Por Chrome'):trUI('Sin configurar');
  const check=connection.redditCheck??signalsData?.sourceChecks?.reddit;
  const success=check?.lastSuccessAt||(check?.received>0?check.checkedAt:0);
  $('#reddit-check').textContent=check?.checkedAt?
-  `Último intento el ${formatDate(check.checkedAt,{time:true})} · ${integer(check.received)} entradas${check.notes?' con incidencias':''}. ${success?`Última lectura con entradas el ${formatDate(success,{time:true})}.`:'Sin lecturas con entradas en el historial disponible.'}`:
-  'Sin lecturas verificadas en el historial disponible. Configurar el acceso no garantiza resultados.';
- $('#coverage-model').textContent=connection.coverageModel?`La criba de alternativas usa ${connection.coverageModel} y se carga a Investigación.`:'La criba de alternativas usa un modelo independiente.';
- $('#reddit-via').textContent=chrome?REDDIT_CHROME_HELP:'Instala OpenCLI y su extensión de Chrome o configura una aplicación de Reddit.';
+  `${trUI("Último intento el")} ${formatDate(check.checkedAt,{time:true})} · ${integer(check.received)} ${trUI("entradas")}${check.notes?` ${trUI("con incidencias")}`:''}. ${success?`${trUI("Última lectura con entradas el")} ${formatDate(success,{time:true})}.`:trUI('Sin lecturas con entradas en el historial disponible.')}`:
+  trUI('Sin lecturas verificadas en el historial disponible. Configurar el acceso no garantiza resultados.');
+ $('#coverage-model').textContent=connection.coverageModel?`${trUI("La criba de alternativas usa")} ${connection.coverageModel} ${trUI("y se carga a Investigación.")}`:trUI('La criba de alternativas usa un modelo independiente.');
+ $('#reddit-via').textContent=chrome?REDDIT_CHROME_HELP:trUI('Instala OpenCLI y su extensión de Chrome o configura una aplicación de Reddit.');
  $('#reddit-via').hidden=!chrome&&!missing;
  $('#reddit-app').open=!chrome||focus==='reddit';
- $('#reddit-help').textContent=`Aplicación de tipo «script» en reddit.com/prefs/apps.${reddit?' En blanco, se conservan.':''}`;
+ $('#reddit-help').textContent=`${trUI("Aplicación de tipo «script» en reddit.com/prefs/apps.")}${reddit?` ${trUI("En blanco, se conservan.")}`:''}`;
  $('#reddit-clear').checked=false;$('#reddit-clear-option').hidden=!reddit;
  $('#api-key').value='';
  $('#api-key').placeholder=connection.configured?'••••••••':'';
- $('#key-help').textContent=connection.configured?'En blanco, se conserva.':'Se guarda en este equipo.';
+ $('#key-help').textContent=connection.configured?trUI('En blanco, se conserva.'):trUI('Se guarda en este equipo.');
  modelCatalog={};
  renderModelCatalog({reset:true});
  $('#billing-start').value=String(budget.cycleStart||'').slice(0,10);
@@ -2007,7 +2009,7 @@ function updateBillingFields(){
  $('#billing-day').disabled=!monthly;
  $('#billing-start').disabled=monthly;$('#billing-end').disabled=monthly;
  const day=Number($('#billing-day').value);
- $('#billing-help').textContent=Number.isInteger(day)&&day>=1&&day<=31?`A las 00:00 UTC.${day>28?' En meses más cortos, el último día.':''}`:'Elige un día entre el 1 y el 31.';
+ $('#billing-help').textContent=Number.isInteger(day)&&day>=1&&day<=31?`${trUI("A las 00:00 UTC.")}${day>28?` ${trUI("En meses más cortos, el último día.")}`:''}`:trUI('Elige un día entre el 1 y el 31.');
 }
 $('#billing-mode').addEventListener('change',updateBillingFields);
 $('#billing-day').addEventListener('input',updateBillingFields);
@@ -2017,8 +2019,8 @@ function updateBudgetTotal(){
  const current=num(snapshot.budget.limitUsd,total),change=$('#change-budget-limit').checked;
  const limit=change?total:current;
  $('#settings-budget-total').textContent=`${usd(limit)} USD`;
- $('#settings-budget-help').textContent=change?`Límite anterior de ${usd(current)} USD. Nuevo límite de ${usd(total)} USD.`:
-  `Partidas por ${usd(total)} USD. ${total>limit?`Reduce ${usd(total-limit)} USD o autoriza cambiar el límite.`:total<limit?`Quedan ${usd(limit-total)} USD sin asignar.`:'Todo el límite está asignado.'}`;
+ $('#settings-budget-help').textContent=change?`${trUI("Límite anterior de")} ${usd(current)} ${trUI("USD. Nuevo límite de")} ${usd(total)} USD.`:
+  `${trUI("Partidas por")} ${usd(total)} USD. ${total>limit?`Reduce ${usd(total-limit)} ${trUI("USD o autoriza cambiar el límite.")}`:total<limit?`${trUI("Quedan")} ${usd(limit-total)} ${trUI("USD sin asignar.")}`:trUI('Todo el límite está asignado.')}`;
 }
 $('#change-budget-limit').addEventListener('change',updateBudgetTotal);
 function openIntervention(target=null) {
@@ -2050,7 +2052,7 @@ async function toggleMode() {
  if(snapshot.world.mode!=='claude'&&!claudeReady()){openSettings();return;}
  modeBusy=true;renderView();
  const mode = snapshot.world.mode==='claude'?'local':'claude';
- try {const success=await control({action:'mode',mode});if(success)toast(mode==='claude'?'Claude activado.':'Modo local activado.');}
+ try {const success=await control({action:'mode',mode});if(success)toast(mode==='claude'?trUI('Claude activado.'):trUI('Modo local activado.'));}
  finally{modeBusy=false;renderView();}
 }
 
@@ -2074,7 +2076,7 @@ async function runOpportunity(id,action) {
  try {
   const result = await api(`/api/opportunities/${encodeURIComponent(id)}/${action}`,{method:'POST',body,long:true});
   if(action==='research')invalidateSignalReads();
-  toast({research:'Investigación solicitada.',prototype:'Prototipo solicitado.',idea:'Idea solicitada.',lab:'Ensayo de laboratorio solicitado.',neighborhood:'Pregunta al barrio enviada.'}[action]||result?.message||'Encargo iniciado.');
+  toast({research:trUI('Investigación solicitada.'),prototype:trUI('Prototipo solicitado.'),idea:trUI('Idea solicitada.'),lab:trUI('Ensayo de laboratorio solicitado.'),neighborhood:trUI('Pregunta al barrio enviada.')}[action]||result?.message||trUI('Encargo iniciado.'));
   await refresh({force:true});
  } catch(error){toast(error.message,true);}
  finally{busy.delete(key);renderView();}
@@ -2102,11 +2104,11 @@ async function saveStageChoice(button){
  }
  const label=button.textContent;
  busy.add(key);button.disabled=true;
- if(kind==='technical')button.textContent='Comprobando en Chromium…';
+ if(kind==='technical')button.textContent=trUI('Comprobando en Chromium…');
  try{
   await api('/api/opportunities/'+encodeURIComponent(id)+'/'+action,{method:'POST',body,long:true});
   await refresh({force:true});
-  toast(choice?'Elección guardada.':kind==='technical'?'Recorrido terminado. Consulta el resultado en Prototipo.':'Prueba humana registrada.');
+  toast(choice?trUI('Elección guardada.'):kind==='technical'?trUI('Recorrido terminado. Consulta el resultado en Prototipo.'):trUI('Prueba humana registrada.'));
  }catch(error){toast(error.message,true);}
  finally{busy.delete(key);button.disabled=false;button.textContent=label;}
 }
@@ -2117,7 +2119,7 @@ async function keepOpportunity(id){
  if(!card||card.summaryOnly)return;
  if(draft?.caseVersion&&draft.caseVersion!==card.caseVersion){
   draft.caseVersion=card.caseVersion;
-  toast('La ficha cambió. Revisa el motivo y la condición antes de volver a pulsar Mantener.',true);
+  toast(trUI('La ficha cambió. Revisa el motivo y la condición antes de volver a pulsar Mantener.'),true);
   focusKeyed(`keep:${id}`);
   return;
  }
@@ -2127,7 +2129,7 @@ async function keepOpportunity(id){
  try{
   await saveDecision(id,'keep',{...draft,caseVersion:card.caseVersion});
   keepDrafts.delete(id);
-  toast('La oportunidad sigue activa.');kept=true;
+  toast(trUI('La oportunidad sigue activa.'));kept=true;
  }catch(error){toast(error.message,true);}
  finally{busy.delete(key);if(snapshot)renderView();}
  // «Mantener» leaves with its notice: the focus goes to the next action of the same card instead of the page.
@@ -2140,11 +2142,11 @@ function openOpportunityReview(id,action){
  if(reopening?o.status!=='dismissed':o.status==='dismissed')return;
  opportunityReview={id,action,caseVersion:o.caseVersion};
  $('#opportunity-review-form').reset();
- $('#opportunity-review-title').textContent=reopening?'Reabrir oportunidad':'Descartar oportunidad';
- $('#opportunity-review-label').textContent=reopening?'Evidencia nueva':'Motivo';
+ $('#opportunity-review-title').textContent=reopening?trUI('Reabrir oportunidad'):trUI('Descartar oportunidad');
+ $('#opportunity-review-label').textContent=reopening?trUI('Evidencia nueva'):trUI('Motivo');
  $('#opportunity-review-reason').maxLength=2000;
  $('#opportunity-review-reason').minLength=reopening?10:3;
- $('#opportunity-review-submit').textContent=reopening?'Reabrir':'Descartar';
+ $('#opportunity-review-submit').textContent=reopening?trUI('Reabrir'):trUI('Descartar');
  $('#opportunity-review-submit').disabled=false;
  $('#opportunity-review-source-field').hidden=!reopening;
  $('#opportunity-review-source').disabled=!reopening;
@@ -2158,7 +2160,7 @@ function openOpportunityReview(id,action){
 function countTaskOrigins(ids){
  const selected=new Set(ids);
  const count=independentOrigins(interviewDecision.quotes.filter(item=>selected.has(item.id)));
- $('#interview-count').textContent=`${count} ${count===1?'origen seleccionado':'orígenes seleccionados'} · mínimo ${interviewDecision.minimum}`;
+ $('#interview-count').textContent=`${count} ${count===1?trUI('origen seleccionado'):trUI('orígenes seleccionados')} ${trUI("· mínimo")} ${interviewDecision.minimum}`;
  return count;
 }
 $('#interview-evidence').addEventListener('change',()=>{
@@ -2177,7 +2179,7 @@ function openInterviewDecision(id){
  $('#interview-evidence').hidden=!canApprove;
  $('#interview-choices').innerHTML=renderTaskChoices(quotes,chosen);
  countTaskOrigins(chosen);
- $('#interview-context').textContent=canApprove?(o.research?.focus?.task??o.title):o.eligibility?.interviewReviewBlockedReason||'Necesitas una investigación vigente.';
+ $('#interview-context').textContent=canApprove?(o.research?.focus?.task??o.title):o.eligibility?.interviewReviewBlockedReason||trUI('Necesitas una investigación vigente.');
  $('#interview-note').value=o.interviewReview?.note||'';
  $('#interview-error').hidden=true;
  $('#interview-yes').hidden=!canApprove;
@@ -2189,17 +2191,17 @@ $('#interview-form').addEventListener('submit',async event=>{
  const decision=interviewDecision,id=decision?.id,key=`review:${id}`,ready=event.submitter?.value==='yes';
  if(!id||busy.has(key))return;
  const note=$('#interview-note').value.trim();
- if(ready&&!note){showFormError('interview','Escribe qué quieres comprobar en las entrevistas.');return;}
- if(note.length>500){showFormError('interview','El motivo admite hasta 500 caracteres.');return;}
+ if(ready&&!note){showFormError('interview',trUI('Escribe qué quieres comprobar en las entrevistas.'));return;}
+ if(note.length>500){showFormError('interview',trUI('El motivo admite hasta 500 caracteres.'));return;}
  const taskEvidenceIds=ready?new FormData(event.currentTarget).getAll('taskEvidenceIds'):[];
- if(ready&&countTaskOrigins(taskEvidenceIds)<decision.minimum){showFormError('interview',`Selecciona citas de al menos ${decision.minimum} orígenes sobre el mismo paso.`);return;}
+ if(ready&&countTaskOrigins(taskEvidenceIds)<decision.minimum){showFormError('interview',`${trUI("Selecciona citas de al menos")} ${decision.minimum} ${trUI("orígenes sobre el mismo paso.")}`);return;}
  busy.add(key);
  $('#interview-yes').disabled=$('#interview-no').disabled=true;
  $('#interview-error').hidden=true;
  try{
   await saveDecision(id,'interview-review',{ready,note,...(ready&&{taskEvidenceIds}),caseVersion:decision.caseVersion});
   if(interviewDecision===decision)closeDialog('interview-dialog');
-  toast(ready?'Marcada para entrevistas.':'Decisión sobre entrevistas guardada.');
+  toast(ready?trUI('Marcada para entrevistas.'):trUI('Decisión sobre entrevistas guardada.'));
  }catch(error){if(interviewDecision===decision)showFormError('interview',error.message);else toast(error.message,true);}
  finally{
   busy.delete(key);
@@ -2217,14 +2219,14 @@ $('#opportunity-review-form').addEventListener('submit',async event=>{
  if(!review||busy.has(`review:${review.id}`)||!form.reportValidity())return;
  const data=new FormData(form),reason=String(data.get('reason')||'').trim();
  const evidenceIds=review.action==='reopen'?data.getAll('evidenceIds').map(String):[];
- if(reason.length<(review.action==='reopen'&&!evidenceIds.length?10:3)){showFormError('opportunity-review',review.action==='reopen'?'Vincula un acontecimiento o describe la evidencia nueva (mínimo 10 caracteres).':'Escribe un motivo de al menos 3 caracteres.');return;}
+ if(reason.length<(review.action==='reopen'&&!evidenceIds.length?10:3)){showFormError('opportunity-review',review.action==='reopen'?trUI('Vincula un acontecimiento o describe la evidencia nueva (mínimo 10 caracteres).'):trUI('Escribe un motivo de al menos 3 caracteres.'));return;}
  const body={reason,caseVersion:review.caseVersion,...(review.action==='reopen'?{evidenceIds,...(!evidenceIds.length?{evidenceNote:reason}:{}),...(String(data.get('sourceUrl')||'').trim()?{sourceUrl:String(data.get('sourceUrl')).trim()}:{})}:{})};
  const key=`review:${review.id}`;busy.add(key);$('#opportunity-review-submit').disabled=true;$('#opportunity-review-error').hidden=true;
  try{
   await api(`/api/opportunities/${encodeURIComponent(review.id)}/${review.action}${viewReads?'?brief=1':''}`,{method:'POST',body,long:true});
   invalidateSignalReads();
   if(opportunityReview===review)closeDialog('opportunity-review-dialog');
-  toast(review.action==='dismiss'?'Oportunidad descartada.':'Oportunidad reabierta.');
+  toast(review.action==='dismiss'?trUI('Oportunidad descartada.'):trUI('Oportunidad reabierta.'));
   await refresh({force:true});
   // When the decision removes a case, focus its successor or the visible filter if the queue is empty.
   if(currentView==='opportunities'&&focusLost()){
@@ -2276,8 +2278,8 @@ function renderSignals(manual=signalsState.manual){
 function renderNichesPage(){
  const error=signalReadError();
  if(!signalsData)return error
-  ?`<div class="empty-state"><h3>No se pudieron leer los nichos</h3><p>${esc(error)}</p><button class="button" data-action="signals-reload" data-focus-key="signals-reload">Reintentar</button></div>`
-  :'<div class="loading-state"><span class="loading-ring"></span><h2>Cargando</h2></div>';
+  ?`<div class="empty-state"><h3>${trUI("No se pudieron leer los nichos")}</h3><p>${esc(error)}</p><button class="button" data-action="signals-reload" data-focus-key="signals-reload">${trUI("Reintentar")}</button></div>`
+  :`<div class="loading-state"><span class="loading-ring"></span><h2>${trUI("Cargando")}</h2></div>`;
  return renderNiches(signalsData,{...signalsState,pageOffset:nichePageOffset,nicheQuery,nicheSort,nicheDays,busy,opportunities:snapshot.world.opportunities});
 }
 function applySignals(data,{brief=false,keepMetadata=false}={}){
@@ -2414,7 +2416,7 @@ function loadProblemDetail(id) {
  problemReads.set(id,api(`/api/signals/clusters/${encodeURIComponent(id)}`).then(data=>{
   if(!current())return;
   if(data.id!==id||data.updatedAt!==summary.updatedAt||data.signalCount!==summary.signalCount){
-   problemErrors.set(id,'La lista de problemas ha cambiado.');
+   problemErrors.set(id,trUI('La lista de problemas ha cambiado.'));
    void loadSignals();
   }else rememberProblem(summary,data);
  },error=>{if(current())problemErrors.set(id,error.message);}).finally(()=>{
@@ -2444,7 +2446,7 @@ async function loadMoreProblemQuotes(id){
   const more=array(page?.signals),end=offset+more.length;
   const combined=[...signals,...more],ids=new Set(combined.map(item=>item?.id));
   if(!more.length||ids.has(undefined)||ids.size!==combined.length||page.offset!==offset||page.total!==signalCount||page.quoteRevision!==quoteRevision||end>signalCount||page.nextOffset!==(end<signalCount?end:null)){
-   throw new Error('No se pudieron cargar las citas. Inténtalo de nuevo.');
+   throw new Error(trUI('No se pudieron cargar las citas. Inténtalo de nuevo.'));
   }
   cached.data={...cached.data,signals:combined};
   firstNew=`cluster-quote:${id}:${more[0].id}`;
@@ -2515,12 +2517,12 @@ async function confirmSignalsRun(){
  const claimed=capturePlan(signalsNow(),signalsState,preview.daily,preview.analysis);
  if(claimed.blockedReason||JSON.stringify(claimed)!==JSON.stringify(preview)){
   signalsState.confirmRun=null;renderView();focusKeyed('signals-run');
-  toast(claimed.blockedReason||'Ha cambiado el alcance. Revisa la búsqueda antes de confirmar.',true);return;
+  toast(claimed.blockedReason||trUI('Ha cambiado el alcance. Revisa la búsqueda antes de confirmar.'),true);return;
  }
  const body={...claimed.body};
  if(!preview.daily&&!signalsData.captureBudget?.localModel){
   const cap=Number(signalsState.captureCap);
-  if(!Number.isFinite(cap)||cap<0.01||Math.round(cap*100)/100!==cap){toast('Elige un tope positivo con hasta dos decimales.',true);return;}
+  if(!Number.isFinite(cap)||cap<0.01||Math.round(cap*100)/100!==cap){toast(trUI('Elige un tope positivo con hasta dos decimales.'),true);return;}
   body.captureCapUsd=cap;
  }
  signalsState.confirmRun=null;
@@ -2570,7 +2572,7 @@ function startReclassification(scope,displayedToken){
  const includeInactive=all&&$('#signals-reclassify-inactive')?.checked===true;
  const plan=reclassifyPlan(signalsNow(),{scope,confirmAll,includeInactive});
  if(plan.blockedReason){toast(plan.blockedReason,true);return;}
- if(!plan.body||plan.body.planToken!==displayedToken){toast('El plan ha cambiado. Revisa el alcance y el coste.',true);return;}
+ if(!plan.body||plan.body.planToken!==displayedToken){toast(trUI('El plan ha cambiado. Revisa el alcance y el coste.'),true);return;}
  const keyed=onMoreAction();
  // The menu folds and the row says what is running: no toast says it a second time.
  return signalsTask('signals:reclassify',async()=>{
@@ -2579,7 +2581,7 @@ function startReclassification(scope,displayedToken){
    foldMore(keyed);
   }catch(error){
    // A concurrent decision can change the plan even when the totals stay the same. Never replay a paid request.
-   const changed=error.status===409||(error.status===400&&error.message.startsWith('El plan de clasificación ha cambiado.'));
+   const changed=error.status===409||(error.status===400&&String(error.originalMessage||error.message).startsWith('El plan de clasificación ha cambiado.'));
    if(changed&&signalsData?.classificationPlan?.token===displayedToken){
     invalidateSignalReads();
     signalsData={...signalsData,classificationPlan:null};
@@ -2601,12 +2603,12 @@ function startMerge(){
 /** «Separar»: free. The problems come back as they were and the server settles the card of the one that stayed. */
 async function undoMerge(id){
  if(!signalsData)return;
- if(signalsData.running){toast(`Espera a que termine la ${signalsJobNoun(signalsData)} para separar.`,true);return;}
+ if(signalsData.running){toast(`${trUI("Espera a que termine la")} ${signalsJobNoun(signalsData)} ${trUI("para separar.")}`,true);return;}
  const keyed=document.activeElement?.dataset?.focusKey===`merge-undo:${id}`;
  const holder=signalsData.clusters.find(cluster=>array(problemDetails.get(cluster.id)?.data?.merges??cluster.merges).some(merge=>merge?.id===id));
  await signalsTask(`signals:merge-undo:${id}`,async()=>{
   const data=await signalsPost(`/api/signals/merges/${encodeURIComponent(id)}/undo`,{});
-  toast(data?.message||'Problemas separados.');
+  toast(data?.message||trUI('Problemas separados.'));
   // A card may have lost quotes or left with the union: the snapshot brings what is true now.
   await refresh({force:true});
   // Apart, the problem that stayed may have fewer origins or no ficha: the list follows it to its tab.
@@ -2628,7 +2630,7 @@ function applyNicheDefaults(){
  const body=nicheDefaultsInput(signalsData,signalsState);
  return signalsTask('signals:niche-defaults',async()=>{
   const data=await signalsPost('/api/signals/niches/defaults',body);signalsState.retireDefaults=false;
-  toast(data?.message||'Nichos de ejemplo actualizados.');
+  toast(data?.message||trUI('Nichos de ejemplo actualizados.'));
   // The block leaves with what it offered: the focus goes to the list it changed.
   if((currentView==='signals'||currentView==='niches')&&focusLost())focusKeyed('niche-new');
  });
@@ -2681,12 +2683,12 @@ function setSignalsPanel(name){
  }else if(previous)focusKeyed('panel:manual');
 }
 async function promoteCluster(id){
- if(signalsData?.page&&selectedSignalCluster()?.id!==id){toast('Espera a que se cargue el problema seleccionado.');return;}
+ if(signalsData?.page&&selectedSignalCluster()?.id!==id){toast(trUI('Espera a que se cargue el problema seleccionado.'));return;}
  const keyed=document.activeElement?.dataset?.focusKey===`cluster-promote:${id}`;
  await signalsTask(`signals:promote:${id}`,async()=>{
   const data=await signalsPost(`/api/signals/clusters/${encodeURIComponent(id)}/promote`,{});
   const cluster=data?.cluster??signalsData?.clusters.find(item=>item.id===id);
-  toast('Oportunidad creada.');await refresh({force:true});
+  toast(trUI('Oportunidad creada.'));await refresh({force:true});
   await followCluster(id,cluster);
  });
  // «Crear oportunidad» is replaced by «Ver oportunidad»: the focus goes to it instead of falling to the page.
@@ -2749,7 +2751,7 @@ async function saveClusterNature(id,automatic=false){
  const cluster=signalsData?.clusters.find(item=>item.id===id),key=`signals:nature:${id}`;
  if(!cluster||busy.has(key))return;
  // The server rejects a correction while a run reads the clusters; no need to ask.
- if(signalsData.running){toast(`Espera a que termine la ${signalsJobNoun(signalsData)} para corregir la clasificación.`,true);return;}
+ if(signalsData.running){toast(`${trUI("Espera a que termine la")} ${signalsJobNoun(signalsData)} ${trUI("para corregir la clasificación.")}`,true);return;}
  const input=automatic?{body:{automatic:true}}:natureInput(cluster,signalsState.natureDrafts.get(id));
  if(input.error){toast(input.error,true);return;}
  let saved=false;
@@ -2758,7 +2760,7 @@ async function saveClusterNature(id,automatic=false){
  try{
   const data=await signalsPost(`/api/signals/clusters/${encodeURIComponent(id)}/nature`,input.body);
   signalsState.natureDrafts.delete(id);saved=true;
-  toast(automatic?(data?.cluster?.nature?'Clasificación automática restaurada.':'La próxima clasificación revisará el problema.'):natureSavedMessage(data?.cluster??signalsData.clusters.find(item=>item.id===id),cluster));
+  toast(automatic?(data?.cluster?.nature?trUI('Clasificación automática restaurada.'):trUI('La próxima clasificación revisará el problema.')):natureSavedMessage(data?.cluster??signalsData.clusters.find(item=>item.id===id),cluster));
   // The card of the problem, if it has one, already carries the correction: the snapshot brings it.
   if(typeof data?.cluster?.opportunityId==='string')await refresh({force:true});
  }catch(error){toast(error.message,true);}
@@ -2786,27 +2788,27 @@ async function retryFromNotice(key,task,work){
  if(!focusKeyed('signals-run'))focusKeyed('menu:settings');
 }
 function retrySignalErrors(){
- return retryFromNotice('signals-retry-errors','signals:retry',async()=>{const data=await signalsPost('/api/signals/items/retry',{});toast(data?.message||'Los ítems con error vuelven a estar pendientes.');});
+ return retryFromNotice('signals-retry-errors','signals:retry',async()=>{const data=await signalsPost('/api/signals/items/retry',{});toast(data?.message||trUI('Los ítems con error vuelven a estar pendientes.'));});
 }
 function retryClassification(){
- return retryFromNotice('signals-retry-classification','signals:retry-classification',async()=>{const data=await signalsPost('/api/signals/clusters/retry-classification',{});toast(data?.message||'Los problemas volverán a clasificarse en la próxima búsqueda.');});
+ return retryFromNotice('signals-retry-classification','signals:retry-classification',async()=>{const data=await signalsPost('/api/signals/clusters/retry-classification',{});toast(data?.message||trUI('Los problemas volverán a clasificarse en la próxima búsqueda.'));});
 }
 function toggleNiche(id){
  const niche=signalsData?.niches.find(item=>item.id===id);if(!niche)return;
  const enabled=niche.enabled!==true;
- return signalsTask(`signals:niche:${id}`,async()=>{await signalsPost('/api/signals/niches',{id,enabled});toast(enabled?'Nicho activado.':'Nicho desactivado.');});
+ return signalsTask(`signals:niche:${id}`,async()=>{await signalsPost('/api/signals/niches',{id,enabled});toast(enabled?trUI('Nicho activado.'):trUI('Nicho desactivado.'));});
 }
 function setSchedule(daily){
- return signalsTask('signals:schedule',async()=>{await signalsPost('/api/signals/schedule',{schedule:daily?'daily':'off'});toast(daily?'Búsqueda diaria activada.':'Búsqueda diaria desactivada.');});
+ return signalsTask('signals:schedule',async()=>{await signalsPost('/api/signals/schedule',{schedule:daily?'daily':'off'});toast(daily?trUI('Búsqueda diaria activada.'):trUI('Búsqueda diaria desactivada.'));});
 }
 function setDailyResearch(change){
  return signalsTask('signals:schedule',async()=>{
   await signalsPost('/api/signals/schedule',change);
-  toast(change.resumeResearch?'Investigación automática reactivada.':'Límite diario guardado.');
+  toast(change.resumeResearch?trUI('Investigación automática reactivada.'):trUI('Límite diario guardado.'));
  });
 }
 function setWeekly(on){
- return signalsTask('signals:weekly',async()=>{await signalsPost('/api/signals/schedule',{weekly:on?'weekly':'off'});toast(on?'Pasada semanal activada.':'Pasada semanal desactivada.');});
+ return signalsTask('signals:weekly',async()=>{await signalsPost('/api/signals/schedule',{weekly:on?'weekly':'off'});toast(on?trUI('Pasada semanal activada.'):trUI('Pasada semanal desactivada.'));});
 }
 // Same as the sources of the daily search: one tick saves the whole list of niches of the weekly pass.
 function toggleWeeklyNiche(id,checked){
@@ -2850,8 +2852,8 @@ async function submitManualSignal(){
  try{
   const data=await signalsPost('/api/signals/manual',checkOverlap?{...input.body,checkOverlap}:input.body);
   signalsState.manualOverlap=data?.possibleDuplicate===true;
-  if(data?.saved===false)signalsState.manualError=data.message||'Esa queja ya estaba guardada en este nicho.';
-  else{signalsState.manual={nicheId:input.body.nicheId,text:'',url:''};toast(data?.message||'Queja guardada.');}
+  if(data?.saved===false)signalsState.manualError=data.message||trUI('Esa queja ya estaba guardada en este nicho.');
+  else{signalsState.manual={nicheId:input.body.nicheId,text:'',url:''};toast(data?.message||trUI('Queja guardada.'));}
  }catch(error){signalsState.manualError=error.message;}
  finally{busy.delete('signals:manual');if(snapshot)renderView();}
 }
@@ -2868,17 +2870,17 @@ function updateNichePlan(){
  const rows=Object.entries(nicheFields).flatMap(([key,field])=>{
   const terms=entries(key);
   if(!terms.length)return [];
-  const label=QUERY_FIELD_OPTIONS.find(([value])=>value===field)?.[1]||({githubRepos:'GitHub Issues',discourseFeeds:'Discourse'})[field]||'Apps concretas';
+  const label=QUERY_FIELD_OPTIONS.find(([value])=>value===field)?.[1]||({githubRepos:'GitHub Issues',discourseFeeds:'Discourse'})[field]||trUI('Apps concretas');
   let plan=nicheSchedule(signalsData,niche,field);
   if(niche.enabled&&field.startsWith('appStore')){
-   if(backlog&&signalsData.pendingByNiche[niche.id]>=backlog)plan=`En espera hasta que queden menos de ${backlog} entradas pendientes.`;
-   else if(field==='appStoreTerms'&&ids.length>=maximum)plan+=' Una plaza reservada para términos.';
-   else if(field==='appStoreTerms'&&terms.includes(signalsData.nicheReport[niche.id]?.appStoreTermNext))plan+=' Próximo término · '+signalsData.nicheReport[niche.id].appStoreTermNext+'.';
-   else if(field==='appStoreIds'&&ids.length>maximum)plan+=` Próximo turno · ${order.slice(0,maximum).join(', ')}. Quedan fuera · ${order.slice(maximum).join(', ')}.`;
+   if(backlog&&signalsData.pendingByNiche[niche.id]>=backlog)plan=`${trUI("En espera hasta que queden menos de")} ${backlog} ${trUI("entradas pendientes.")}`;
+   else if(field==='appStoreTerms'&&ids.length>=maximum)plan+=` ${trUI("Una plaza reservada para términos.")}`;
+   else if(field==='appStoreTerms'&&terms.includes(signalsData.nicheReport[niche.id]?.appStoreTermNext))plan+=` ${trUI("Próximo término ·")} `+signalsData.nicheReport[niche.id].appStoreTermNext+'.';
+   else if(field==='appStoreIds'&&ids.length>maximum)plan+=` ${trUI("Próximo turno ·")} ${order.slice(0,maximum).join(', ')}${trUI(". Quedan fuera ·")} ${order.slice(maximum).join(', ')}.`;
   }
   return [`<li><strong>${esc(label)} · ${integer(terms.length)}</strong> ${esc(plan)}</li>`];
  });
- $('#niche-plan').innerHTML=rows.join('')||'<li>Sin consultas.</li>';
+ $('#niche-plan').innerHTML=rows.join('')||`<li>${trUI("Sin consultas.")}</li>`;
 }
 $('#niche-form').addEventListener('input',updateNichePlan);
 $('#niche-add-site').addEventListener('click',()=>{
@@ -2886,11 +2888,11 @@ $('#niche-add-site').addEventListener('click',()=>{
  const phrase=$('#niche-language').value==='es'?'problema':'problem';
  const query=`site:${$('#niche-site').value} ${task} ${phrase}`;
  const entries=web.value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
- if(task.length<3){result.textContent='Describe la tarea que quieres comprobar.';$('#niche-task').focus();return;}
- if(query.length>120||entries.length>=8){result.textContent='Acorta la consulta o deja una línea libre. Caben ocho consultas de 120 caracteres.';return;}
- if(entries.some(line=>line.toLowerCase()===query.toLowerCase())){result.textContent='Esta consulta ya figura en la lista.';return;}
+ if(task.length<3){result.textContent=trUI('Describe la tarea que quieres comprobar.');$('#niche-task').focus();return;}
+ if(query.length>120||entries.length>=8){result.textContent=trUI('Acorta la consulta o deja una línea libre. Caben ocho consultas de 120 caracteres.');return;}
+ if(entries.some(line=>line.toLowerCase()===query.toLowerCase())){result.textContent=trUI('Esta consulta ya figura en la lista.');return;}
  web.value=[...entries,query].join('\n');
- result.textContent='Consulta añadida. Guarda el nicho para conservarla.';
+ result.textContent=trUI('Consulta añadida. Guarda el nicho para conservarla.');
  updateNichePlan();
 });
 function openNicheDialog(id=null){
@@ -2898,20 +2900,20 @@ function openNicheDialog(id=null){
  const niche=id?signalsData.niches.find(item=>item.id===id):null;
  if(id&&!niche)return;
  nicheEditing={id:niche?niche.id:null};
- const values=nicheFormValues(niche);
- $('#niche-title').textContent=niche?'Editar nicho':'Nuevo nicho';
+ const values=nicheFormValues(niche || (language==='en'?{language:'en',country:'us',enabled:true}:null));
+ $('#niche-title').textContent=niche?trUI('Editar nicho'):trUI('Nuevo nicho');
  $('#niche-name').value=values.name;$('#niche-description').value=values.description;
  $('#niche-language').value=values.language;$('#niche-country').value=values.country;
  $('#niche-github').value=values.githubRepos;$('#niche-discourse').value=values.discourseFeeds;
  $('#niche-communities').hidden=!signalsData.sources.github_issues&&!signalsData.sources.discourse;
  $('#niche-communities').open=Boolean(values.githubRepos||values.discourseFeeds);
- $('#niche-hosts').textContent='Categorías o etiquetas públicas de '+signalsData.discourseHosts.join(', ')+'.';
+ $('#niche-hosts').textContent=`${trUI("Categorías o etiquetas públicas de")} `+signalsData.discourseHosts.join(', ')+'.';
  $('#niche-guided').open=false;$('#niche-task').value='';$('#niche-site-result').textContent='';
  $('#niche-app-terms').value=values.appStoreTerms;$('#niche-hn').value=values.hnQueries;$('#niche-reddit').value=values.redditQueries;
  // A process from before Stack Exchange was a source would drop these queries without a word: the field waits for a restart.
  const stackOff=signalsData.stackOutdated===true;
  $('#niche-stack').value=stackOff?'':values.stackQueries;$('#niche-stack').disabled=stackOff;
- $('#niche-stack-help').textContent=stackOff?'Reinicia Assay para guardar consultas de Stack Exchange.':STACK_QUERY_HELP;$('#niche-web').value=values.webQueries;
+ $('#niche-stack-help').textContent=stackOff?trUI('Reinicia Assay para guardar consultas de Stack Exchange.'):STACK_QUERY_HELP;$('#niche-web').value=values.webQueries;
  $('#niche-app-ids').value=values.appStoreIds;$('#niche-advanced').open=Boolean(values.appStoreIds);
  $('#niche-enabled').checked=values.enabled;
  updateNichePlan();
@@ -2926,7 +2928,7 @@ function openNicheDelete(id){
  nicheDeleting={id:niche.id};
  $('#niche-delete-name').textContent=`«${nicheFormValues(niche).name||niche.id}»`;
  const stats=signalsData.nicheStats[id];
- $('#niche-delete-impact').textContent=stats?`${integer(stats.items)} entradas · ${integer(stats.signals)} señales · ${integer(stats.problems)} problemas. Para conservarlos, desactiva el nicho.`:'Para conservar el historial, desactiva el nicho.';
+ $('#niche-delete-impact').textContent=stats?`${integer(stats.items)} ${trUI("entradas ·")} ${integer(stats.signals)} ${trUI("señales ·")} ${integer(stats.problems)} ${trUI("problemas. Para conservarlos, desactiva el nicho.")}`:trUI('Para conservar el historial, desactiva el nicho.');
  $('#niche-delete-error').hidden=true;$('#niche-delete-submit').disabled=false;
  openDialog('niche-delete-dialog');
 }
@@ -2935,8 +2937,8 @@ async function openQueryDialog(opportunityId,index,source='lab'){
  const o=readOpportunity(opportunityId);if(!o)return;
  const query=suggestedQueries(o,source)[Number(index)];if(!query)return;
  if(!signalsData)await loadSignals();
- if(!signalsData){toast(signalReadError()||'No se pudieron cargar los nichos.',true);return;}
- if(!signalsData.niches.length){toast('Crea un nicho en Señales antes de añadir consultas.',true);return;}
+ if(!signalsData){toast(signalReadError()||trUI('No se pudieron cargar los nichos.'),true);return;}
+ if(!signalsData.niches.length){toast(trUI('Crea un nicho en Señales antes de añadir consultas.'),true);return;}
  queryTarget={opportunityId};
  $('#query-text').value=query;
  $('#query-niche').innerHTML=signalsData.niches.map(niche=>`<option value="${esc(niche.id)}" ${niche.id===o.nicheId?'selected':''}>${esc(nicheFormValues(niche).name||niche.id)}</option>`).join('');
@@ -2959,13 +2961,13 @@ $('#niche-form').addEventListener('submit',async event=>{
  const input=nicheInput({name:field('name'),description:field('description'),language:field('language'),country:field('country'),githubRepos:signalsData.sources.github_issues?field('githubRepos'):undefined,discourseFeeds:signalsData.sources.discourse?field('discourseFeeds'):undefined,appStoreTerms:field('appStoreTerms'),hnQueries:field('hnQueries'),stackQueries:signalsData?.stackOutdated===true?undefined:field('stackQueries'),redditQueries:field('redditQueries'),webQueries:field('webQueries'),appStoreIds:field('appStoreIds'),enabled:data.get('enabled')==='on'},editing.id);
  if(input.error){showFormError('niche',input.error);return;}
  if(input.body.discourseFeeds?.some(link=>!signalsData.discourseHosts.includes(new URL(link).hostname))){
-  $('#niche-communities').open=true;showFormError('niche','Elige un foro de la lista de Discourse.');$('#niche-discourse').focus();return;
+  $('#niche-communities').open=true;showFormError('niche',trUI('Elige un foro de la lista de Discourse.'));$('#niche-discourse').focus();return;
  }
  busy.add('signals:niche-save');$('#niche-submit').disabled=true;$('#niche-error').hidden=true;
  try{
   await signalsPost('/api/signals/niches',input.body);
   if(nicheEditing===editing)closeDialog('niche-dialog');
-  toast(editing.id?'Nicho guardado.':'Nicho creado.');
+  toast(editing.id?trUI('Nicho guardado.'):trUI('Nicho creado.'));
  }catch(error){if(nicheEditing===editing)showFormError('niche',error.message);else toast(error.message,true);}
  finally{busy.delete('signals:niche-save');$('#niche-submit').disabled=false;}
 });
@@ -2980,7 +2982,7 @@ $('#niche-delete-form').addEventListener('submit',async event=>{
   if(nicheDeleting===deleting)closeDialog('niche-delete-dialog');
   // The row and its button are gone: the focus stays in the panel of niches.
   if(focusLost())focusKeyed('niche-new');
-  toast('Nicho borrado.');
+  toast(trUI('Nicho borrado.'));
  }catch(error){if(nicheDeleting===deleting)showFormError('niche-delete',error.message);else toast(error.message,true);}
  finally{busy.delete('signals:niche-delete');$('#niche-delete-submit').disabled=false;}
 });
@@ -2991,14 +2993,14 @@ $('#query-form').addEventListener('submit',async event=>{
  const data=new FormData(event.currentTarget);
  const niche=signalsData.niches.find(item=>item.id===String(data.get('nicheId')??''));
  const field=String(data.get('field')??'');
- if(field==='stackQueries'&&signalsData.stackOutdated===true){showFormError('query','Reinicia Assay para guardar consultas de Stack Exchange.');return;}
+ if(field==='stackQueries'&&signalsData.stackOutdated===true){showFormError('query',trUI('Reinicia Assay para guardar consultas de Stack Exchange.'));return;}
  const input=queryAddition(niche,field,String(data.get('query')??''));
  if(input.error){showFormError('query',input.error);return;}
  busy.add('signals:query');$('#query-submit').disabled=true;$('#query-error').hidden=true;
  try{
   await signalsPost('/api/signals/niches',input.body);
   if(queryTarget===target)closeDialog('query-dialog');
-  toast(`Consulta añadida a «${nicheFormValues(niche).name||niche.id}». ${nicheSchedule(signalsData,niche,field)}`);
+  toast(`${trUI("Consulta añadida a «")}${nicheFormValues(niche).name||niche.id}». ${nicheSchedule(signalsData,niche,field)}`);
  }catch(error){if(queryTarget===target)showFormError('query',error.message);else toast(error.message,true);}
  finally{busy.delete('signals:query');$('#query-submit').disabled=false;}
 });
@@ -3006,9 +3008,9 @@ $('#query-dialog').addEventListener('close',()=>{queryTarget=null;});
 function updateReservationDecision(){
  const decision=$('#reservation-decision').value,charge=decision==='charge';
  $('#reservation-cost-label').hidden=$('#reservation-cost').disabled=$('#reservation-cost').hidden=!charge;
- $('#reservation-cost-help').textContent=charge?'Introduce el importe verificado en Anthropic.':
-  decision==='none'?'Quedará registrado un cargo confirmado de 0 USD.':'El saldo volverá a estar disponible. El posible cargo seguirá pendiente de conciliación.';
- $('#reservation-submit').textContent=charge?'Registrar importe':decision==='none'?'Confirmar 0 USD':'Liberar sin confirmar';
+ $('#reservation-cost-help').textContent=charge?trUI('Introduce el importe verificado en Anthropic.'):
+  decision==='none'?trUI('Quedará registrado un cargo confirmado de 0 USD.'):trUI('El saldo volverá a estar disponible. El posible cargo seguirá pendiente de conciliación.');
+ $('#reservation-submit').textContent=charge?trUI('Registrar importe'):decision==='none'?trUI('Confirmar 0 USD'):trUI('Liberar sin confirmar');
  $('#reservation-error').hidden=true;
 }
 $('#reservation-decision').addEventListener('change',updateReservationDecision);
@@ -3016,12 +3018,12 @@ $('#reservation-form').addEventListener('submit',async event=>{
  event.preventDefault();const releasing=reservationReleasing;
  if(!releasing||busy.has('reservation'))return;
  const data=new FormData(event.currentTarget),reason=String(data.get('reason')??'').trim();
- if(reason.length<3||reason.length>500){showFormError('reservation','Escribe el motivo, entre 3 y 500 caracteres.');return;}
+ if(reason.length<3||reason.length>500){showFormError('reservation',trUI('Escribe el motivo, entre 3 y 500 caracteres.'));return;}
  const decision=String(data.get('decision')??'charge');
- if(!['charge','none','release'].includes(decision)||(releasing.released&&decision==='release')){showFormError('reservation','Elige un resultado válido.');return;}
+ if(!['charge','none','release'].includes(decision)||(releasing.released&&decision==='release')){showFormError('reservation',trUI('Elige un resultado válido.'));return;}
  const measured=String(data.get('actualUsd')??'').trim(),actualUsd=decision==='none'?0:Number(measured.replace(',','.'));
  if(decision==='charge'&&(!/^\d+(?:[.,]\d{1,6})?$/.test(measured)||!Number.isFinite(actualUsd)||actualUsd<=0)){
-  showFormError('reservation','Indica un cargo mayor que cero con hasta seis decimales, o elige «Sin cargo confirmado».');return;
+  showFormError('reservation',trUI('Indica un cargo mayor que cero con hasta seis decimales, o elige «Sin cargo confirmado».'));return;
  }
  const reconciliation=decision!=='release';
  busy.add('reservation');$('#reservation-submit').disabled=true;$('#reservation-error').hidden=true;
@@ -3033,7 +3035,7 @@ $('#reservation-form').addEventListener('submit',async event=>{
   if(reservationReleasing===releasing)closeDialog('reservation-dialog');
   // The released line is gone: the focus goes to the heading of its section, or of the deposit when it was the last one.
   if(currentView==='budget'&&focusLost()&&!focusKeyed('uncertain-title'))focusKeyed('deposits-title');
-  toast(reconciliation?'Cargo registrado.':'Reserva liberada. El cargo sigue sin confirmar.');
+  toast(reconciliation?trUI('Cargo registrado.'):trUI('Reserva liberada. El cargo sigue sin confirmar.'));
  }catch(error){if(reservationReleasing===releasing)showFormError('reservation',error.message);else toast(error.message,true);}
  finally{busy.delete('reservation');$('#reservation-submit').disabled=false;}
 });
@@ -3042,8 +3044,8 @@ $('#reservation-dialog').addEventListener('close',()=>{reservationReleasing=null
 function openPrototype(id) {
  const opportunity=readOpportunity(id);
  const url=safeURL(opportunity?.prototype?.url,{prototype:true});
- if(!url){toast('Prototipo no disponible.',true);return;}
- $('#prototype-title').textContent=opportunity.title||'Prototipo';
+ if(!url){toast(trUI('Prototipo no disponible.'),true);return;}
+ $('#prototype-title').textContent=opportunity.title||trUI('Prototipo');
  $('#prototype-frame').src=url;
  $('#prototype-link').href=url;
  openDialog('prototype-dialog');
@@ -3059,7 +3061,7 @@ document.addEventListener('click',event=>{
  if(displayed?.dataset?.caseVersion&&displayed.dataset.caseVersion!==readOpportunity(displayed.dataset.opportunityCard)?.caseVersion){
   event.preventDefault();
   renderView();
-  toast('La ficha cambió. Revisa los cambios antes de continuar.',true);
+  toast(trUI('La ficha cambió. Revisa los cambios antes de continuar.'),true);
   return;
  }
  if(button.dataset.markRead){
@@ -3114,7 +3116,7 @@ document.addEventListener('click',event=>{
  else if(button.dataset.addQuery)void openQueryDialog(button.dataset.addQuery,button.dataset.queryIndex,button.dataset.querySource);
  else if(button.dataset.releaseSignal)void signalsTask('signals:requeue',async()=>{
   await signalsPost('/api/signals/requeue',{signalId:button.dataset.releaseSignal});
-  toast('Señal recuperada para la próxima agrupación.');
+  toast(trUI('Señal recuperada para la próxima agrupación.'));
  });
  else if(button.dataset.clusterPromote)void promoteCluster(button.dataset.clusterPromote);
  else if(button.dataset.clusterChoice)selectSignalCluster(button.dataset.clusterChoice);
@@ -3407,7 +3409,7 @@ $('#view-content').addEventListener('submit',event=>{
   if(!id)return;
   void signalsTask(`assign:${signalId}`,async()=>{
    const reply=await signalsPost(`/api/signals/clusters/${encodeURIComponent(id)}/assign`,{signalId});
-   toast(`Señal asignada a «${reply.cluster.title}».`);
+   toast(`${trUI("Señal asignada a «")}${reply.cluster.title}».`);
    if(reply.cluster.opportunityId)await refresh({force:true});
   });
   return;
@@ -3498,9 +3500,9 @@ $('#intervention-form').addEventListener('submit',async event=>{
  if(busy.has('intervention')||!form.reportValidity())return;
  const data=new FormData(form);
  const body={kind:data.get('kind'),title:String(data.get('title')).trim(),description:String(data.get('description')).trim(),agentIds:data.getAll('agentIds')};
- if(body.title.length<3||!body.description){showFormError('intervention','Escribe un título de al menos tres caracteres y añade los detalles.');return;}
+ if(body.title.length<3||!body.description){showFormError('intervention',trUI('Escribe un título de al menos tres caracteres y añade los detalles.'));return;}
  busy.add('intervention');const submit=$('[type="submit"]',form);submit.disabled=true;$('#intervention-error').hidden=true;
- try {await api(viewReads?'/api/interventions?brief=1':'/api/interventions',{method:'POST',body});timeline=null;form.reset();closeDialog('intervention-dialog');toast('Intervención guardada.');await refresh({force:true});}
+ try {await api(viewReads?'/api/interventions?brief=1':'/api/interventions',{method:'POST',body});timeline=null;form.reset();closeDialog('intervention-dialog');toast(trUI('Intervención guardada.'));await refresh({force:true});}
  catch(error){showFormError('intervention',error.message);}
  finally{busy.delete('intervention');submit.disabled=false;}
 });
@@ -3510,18 +3512,18 @@ $('#settings-form').addEventListener('submit',async event=>{
  const data=new FormData(form);
  const monthly=data.get('billingMode')==='monthly';
  const billingDay=Number(data.get('billingDay'));
- if(monthly&&(!Number.isInteger(billingDay)||billingDay<1||billingDay>31)){showFormError('settings','Elige un día de renovación entre el 1 y el 31.');return;}
+ if(monthly&&(!Number.isInteger(billingDay)||billingDay<1||billingDay>31)){showFormError('settings',trUI('Elige un día de renovación entre el 1 y el 31.'));return;}
  const start=String(data.get('billingCycleStart')||''),end=String(data.get('billingCycleEnd')||'');
- if(Boolean(start)!==Boolean(end)){showFormError('settings','Indica las dos fechas o deja ambas en blanco.');return;}
- if(start&&end&&end<=start){showFormError('settings','El fin debe ser posterior al inicio.');return;}
+ if(Boolean(start)!==Boolean(end)){showFormError('settings',trUI('Indica las dos fechas o deja ambas en blanco.'));return;}
+ if(start&&end&&end<=start){showFormError('settings',trUI('El fin debe ser posterior al inicio.'));return;}
  const allocations={life:num(data.get('life')),research:num(data.get('research')),margin:num(data.get('margin'))};
  const assigned=sumAllocations(Object.values(allocations));
  const monthlyLimitUsd=data.get('changeBudgetLimit')==='on'?assigned:num(snapshot.budget.limitUsd,assigned);
  if(assigned>monthlyLimitUsd){
   selectSettingsPane('budget');
-  showFormError('settings',`Las partidas superan el límite de ${usd(monthlyLimitUsd)} USD. Redistribúyelas o marca «Cambiar el límite».`);return;
+  showFormError('settings',`${trUI("Las partidas superan el límite de")} ${usd(monthlyLimitUsd)} ${trUI("USD. Redistribúyelas o marca «Cambiar el límite».")}`);return;
  }
- if(assigned<=0&&!snapshot.connection.localModel){selectSettingsPane('budget');showFormError('settings','El presupuesto total debe ser mayor que cero.');return;}
+ if(assigned<=0&&!snapshot.connection.localModel){selectSettingsPane('budget');showFormError('settings',trUI('El presupuesto total debe ser mayor que cero.'));return;}
  // The server preserves its own ceiling when omitted, even if another tab changed it.
  const body={settingsRevision:editingSettingsRevision,allocations,...(data.get('changeBudgetLimit')==='on'?{monthlyLimitUsd}:{}),...(monthly?{billingDay}:{billingCycleStart:start||null,billingCycleEnd:end||null}),pilotEnabled:data.get('pilotEnabled')==='on'};
  const apiKey=String(data.get('apiKey')||'').trim();
@@ -3539,7 +3541,7 @@ $('#settings-form').addEventListener('submit',async event=>{
    for(const [id,name] of MODEL_FIELDS){
     const field=$('#'+id);
     if(!models.some(model=>model.id===field.value&&model.supported)){
-     showFormError('settings','Selecciona los dos modelos para guardar la clave.');
+     showFormError('settings',trUI('Selecciona los dos modelos para guardar la clave.'));
      if(!field.disabled)field.focus();
      return;
     }
@@ -3547,7 +3549,7 @@ $('#settings-form').addEventListener('submit',async event=>{
    }
    body.apiKey=apiKey;
   }
-  await api(viewReads?'/api/settings?brief=1':'/api/settings',{method:'POST',body});invalidateSignalReads();$('#api-key').value='';$('#reddit-client-id').value='';$('#reddit-client-secret').value='';closeDialog('settings-dialog');toast('Configuración guardada.');await refresh({force:true});if(signalsData)void loadSignals();
+  await api(viewReads?'/api/settings?brief=1':'/api/settings',{method:'POST',body});invalidateSignalReads();$('#api-key').value='';$('#reddit-client-id').value='';$('#reddit-client-secret').value='';closeDialog('settings-dialog');toast(trUI('Configuración guardada.'));await refresh({force:true});if(signalsData)void loadSignals();
  }
  catch(error){showFormError('settings',error.message);if(viewReads)void refresh({force:true});}
  finally{busy.delete('settings');submit.disabled=false;}
@@ -3573,7 +3575,7 @@ $('#prototype-dialog').addEventListener('close',()=>$('#prototype-frame').remove
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){void refresh();pollSignals();}});
 async function saveHypothesis(id,body){
  const key='hypotheses:'+id;
- if(busy.has(key))throw new Error('La ficha se está guardando.');
+ if(busy.has(key))throw new Error(trUI('La ficha se está guardando.'));
  busy.add(key);
  try{
   await api(`/api/opportunities/${encodeURIComponent(id)}/hypotheses`,{method:'POST',body,long:true});
@@ -3583,9 +3585,9 @@ async function saveHypothesis(id,body){
    opportunityReading.set(id,'idea');replaceCaseRoute(id,'idea');
   }
   await refresh({force:true});
-  toast({save:'Hipótesis guardada.',archive:'Hipótesis archivada.',restore:'Hipótesis restaurada.',activate:'Informe seleccionado para generar la idea.'}[body.action]);
+  toast({save:trUI('Hipótesis guardada.'),archive:trUI('Hipótesis archivada.'),restore:trUI('Hipótesis restaurada.'),activate:trUI('Informe seleccionado para generar la idea.')}[body.action]);
  }catch(error){
-  if(/cambi|versión/i.test(error.message))await refresh({force:true});
+  if(/cambi|versión/i.test(error.originalMessage||error.message))await refresh({force:true});
   throw error;
  }finally{busy.delete(key);}
 }
@@ -3593,7 +3595,7 @@ installBusiness({doc:document,getCard:readOpportunity,notify:toast,save:async(id
  await api(`/api/opportunities/${encodeURIComponent(id)}/business`,{method:'POST',body});
  invalidateSignalReads();
  await refresh({force:true});
- toast(body.remove?'Evaluación eliminada.':'Evaluación guardada en este equipo.');
+ toast(body.remove?trUI('Evaluación eliminada.'):trUI('Evaluación guardada en este equipo.'));
 }});
 installHypotheses({doc:document,getCard:readOpportunity,save:saveHypothesis,research:(id,task)=>reviewInvestigate(id,true,task),notify:toast});
 bindContrast({api,refresh,toast});
