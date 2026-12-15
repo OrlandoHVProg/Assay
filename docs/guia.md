@@ -18,6 +18,8 @@ Assay conserva citas, filtra duplicados y agrupa señales por problema. Varias m
 
 Una investigación con cita decisiva permite comparar una tarea concreta con una alternativa existente. Las URL inventadas o escritas por el modelo no cuentan como citas. Un informe provisional indica qué evidencia falta. **Registrar prueba** documenta lo que ocurrió al intentar la misma tarea, si estaba cubierta y cómo lo comprobaste. **Generar idea** necesita cumplir las condiciones mostradas en la ficha. Guardar una nota o conseguir una nota comercial alta nunca sustituye la evidencia. La pestaña Idea permite explorar hipótesis sin pagar antes de investigar. Mantén separadas las objeciones simuladas del laboratorio y las entrevistas a personas.
 
+En los informes nuevos sobre señales reales, la saturación queda sin determinar si hay menos de dos páginas citadas. Dos fragmentos de una misma página cuentan una vez. Aunque haya más páginas, revisa si son independientes y si realmente comparan el mercado. La estimación de la IA no demuestra demanda.
+
 ## Viabilidad comercial
 
 Evalúa la oportunidad completa o una tarea en **Idea**. Las notas van de 0 a 5 y son más favorables cuanto mayores sean. Asigna razón, fuente y confianza a cada nota. Los pesos iniciales son 20 para gravedad, 20 para pago, 15 para ventaja, 15 para distribución, 15 para rentabilidad, 10 para viabilidad en solitario y 5 para control del riesgo. Puedes cambiarlos. Cero de peso excluye un criterio.

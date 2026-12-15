@@ -18,6 +18,8 @@ Assay retains quotes, filters duplicates and groups signals by problem. Multiple
 
 A decisive citation lets you compare a specific task with an existing product. A URL written by a model does not itself qualify. Provisional reports indicate what is missing. **Record manual test** saves what happened when you tried the task, including the conditions and result. See the [requirements for Generate idea](first-case.md#when-generate-idea-becomes-available). **Idea** lets you explore hypotheses for free. Keep simulated objections separate from real interviews.
 
+New reports on real signals leave market saturation undetermined when fewer than two pages are cited. Two excerpts from one page count once. Even with more pages, check whether the sources are independent and actually compare the market. The AI estimate cannot establish demand.
+
 ## Business viability
 
 Evaluate the whole opportunity or a single task in **Idea**. Rate each factor from 0 to 5. Higher is more favorable. Supply reasoning, evidence and confidence. The initial weights are 20 for severity, 20 for willingness to pay, 15 for advantage, 15 for distribution, 15 for profitability, 10 for solo feasibility and 5 for risk control. Set a weight to zero to exclude it.

@@ -31,7 +31,7 @@ type App = Awaited<ReturnType<typeof createApplication>>;
 type Stage = 'extract' | 'cluster' | 'scout' | 'classify' | 'research' | 'idea' | 'lab' | 'observer' | 'life';
 type MergeScript = (material: any, input: any, call: number) => unknown;
 type Script = Partial<Record<Stage, (material: any, input: any, call: number) => unknown>>;
-type FullScript = Script & { merge?: MergeScript; neighborhood?: MergeScript; similar?: MergeScript; coverage?: MergeScript };
+type FullScript = Script & { additionalCitations?: {title:string;url:string;citedText:string}[]; merge?: MergeScript; neighborhood?: MergeScript; similar?: MergeScript; coverage?: MergeScript };
 type StageCosts = Partial<Record<Stage | 'merge' | 'neighborhood' | 'similar' | 'coverage', number>>;
 /** What the check of the tools that exist answers when a test does not script it: there are some and they fall short, so the ficha stays open. */
 const COVERAGE_GAP = { verdict: 'underserved', sure: true, tools: ['Alternativa de prueba'], gap: 'No deja intercambiar turnos sin llamar al jefe.', reason: 'Las citas dicen que coordinan los cambios a mano.' };
@@ -170,6 +170,7 @@ function brain(script: FullScript = {}, costs: StageCosts = {}) {
     if (stage === 'scout') return { text: 'Resumen del modelo que no se usa como fuente.', costUsd: costs.scout ?? 0.01, usage: {}, sources: [], citations: output };
     const sources = stage === 'research' ? [{ title: 'Reseñas de la alternativa', url: RESEARCH_URL }] : [];
     const citations = stage === 'research' ? [RESEARCH_GAP.quote, RESEARCH_COVERED.quote].map(citedText => ({ ...sources[0], citedText })) : [];
+    if (stage === 'research') citations.push(...(script.additionalCitations ?? []));
     return { text: JSON.stringify(output), costUsd: costs[stage] ?? 0.001, usage: {}, sources, citations };
   } };
   return { client, calls, requests, merging, asking, comparing, checking };
@@ -4408,7 +4409,9 @@ test('un mercado saturado y una alternativa sin cita decisiva quedan pendientes;
     { name: 'Shiftbase', url: '', fit: 'También lo cubre.', limitations: '', complaints: '' }],
   pain: { intensity: 'medium', frequency: '', currentWorkaround: '', whoPays: '' }, uncertainties: [], counterEvidence: [], nextTest: 'Entrevistar a cinco encargadas.', ...patch });
   let reply: Record<string, unknown> = answer({ recommendation: 'insufficient_evidence', saturation: 'contested' });
-  const context = await fixture(t, { script: { research: () => reply } });
+  const context = await fixture(t, { script: { research: () => reply, additionalCitations: [{
+    title:'Comparativa',url:'https://comparison.example.test/turnos',citedText:'Hay varios productos consolidados para organizar turnos.'
+  }] } });
   const { app, post, card } = context;
   const id = await realCard(context);
   const research = async () => { const started = await post(`/api/opportunities/${id}/research`, {}); assert.equal(started.status, 202, started.body.error); await finishJobs(app); return card(id); };

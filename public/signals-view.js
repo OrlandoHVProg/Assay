@@ -512,7 +512,7 @@ export function renderResearchReport(report,heading=trUI('Investigación'),{real
  const painFacts=facts([
   [trUI('Dolor'),pain?label(PAIN,pain.intensity,PAIN.unknown):''],[trUI('Frecuencia'),text(pain?.frequency,300)],
   [trUI('Apaño actual'),text(pain?.currentWorkaround,500)],[trUI('Quién paga'),text(pain?.whoPays,300)],
-  [trUI('Saturación'),report.saturation===undefined?'':label(SATURATION,report.saturation,SATURATION.unknown)],
+  [real&&report.assessment?trUI('Saturación estimada'):trUI('Saturación'),report.saturation===undefined?'':label(SATURATION,report.saturation,SATURATION.unknown)],
  ]);
  const validation=sources.length?trUI('Demanda sin validar'):trUI('Sin citas externas · Demanda sin validar');
  const alternative=item=>{

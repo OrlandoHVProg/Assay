@@ -579,14 +579,17 @@ test('A guided prototype renders model data as text and still needs an independe
   await assert.rejects(buildPrototype(client,card,dir,{guided:true}),/tarea comprobable/);
 });
 
-test('one cited page can support a task but cannot establish an open market',async()=>{
-  const text=reportJson({saturation:'open'});
-  const one=consulted.slice(0,1);
-  const report=await investigate(researchClient(text,one,[{...one[0],citedText:decisiveQuote}]).client,signalCase(),[],[]);
-  assert.equal(report.assessment,'supported');
-  assert.equal(report.saturation,'unknown');
-  const links=await investigate(researchClient(text,consulted,[]).client,signalCase(),[],[]);
-  assert.equal(links.saturation,'unknown');
-  const several=await investigate(researchClient(text).client,signalCase(),[],[]);
-  assert.equal(several.saturation,'open');
+test('a task can be supported while the market estimate still needs more than one cited page',async()=>{
+  for(const saturation of ['open','contested','crowded']){
+    const text=reportJson({saturation});
+    const excerpts=[consulted[0].url,consulted[0].url+'#section'].map(url=>({url,citedText:decisiveQuote}));
+    const report=await investigate(researchClient(text,consulted,excerpts).client,signalCase(),[],[]);
+    assert.equal(report.assessment,'supported');
+    assert.equal(report.sources.length,1);
+    assert.equal(report.saturation,'unknown');
+    const links=await investigate(researchClient(text,consulted,[]).client,signalCase(),[],[]);
+    assert.equal(links.saturation,'unknown');
+    const several=await investigate(researchClient(text).client,signalCase(),[],[]);
+    assert.equal(several.saturation,saturation);
+  }
 });

@@ -1695,6 +1695,7 @@ export default {
   "Salir de revisión": "Exit review",
   "Saltar al contenido": "Skip to content",
   "Saturación": "Saturation",
+  "Saturación estimada": "Estimated market saturation",
   "Saturado": "Saturated",
   "Se apoya en": "It relies on",
   "Se borrarán definitivamente": "This will permanently delete",
