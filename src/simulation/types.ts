@@ -114,6 +114,9 @@ export type Opportunity = {
   solver?: 'third_party' | 'owner_only' | null;
   researchPriority?: 'high' | 'medium' | 'low';
   research?: Record<string, unknown>;
+  business?: (ReturnType<typeof import('../../public/economics.js').evaluateBusiness> & {
+    taskId: string; basis: string; savedAt: number;
+  })[];
   hypotheses?: TaskHypothesis[]; researchingHypothesisId?: string;
   /** Idea stage (src/idea.ts): the app concept, the state of its job and its last error. */
   idea?: Record<string, unknown>; ideaStatus?: StageStatus; ideaError?: string | null;

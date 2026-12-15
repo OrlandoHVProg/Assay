@@ -60,12 +60,13 @@ test('la poda conserva las cinco copias más recientes con sus -wal y -shm y no 
 test('una copia es una base completa, solo legible por su dueño, con nombre único por día, y poda al terminar', async t => {
   const dir = await directory(t);
   const storage = currentDatabase(join(dir, 'world.sqlite'));
-  t.after(() => storage.db.close());
+  using database = storage.db;
   const backups = join(dir, 'backups');
   const now = () => new Date(2026, 10, 16, 10, 30).getTime();
   const first = backupDatabase(storage.db, backups, 'Reglas v4 · señal', { now });
   assert.equal(first.path, join(backups, 'world-before-reglas-v4-senal-2026-11-16.sqlite'));
-  assert.equal(statSync(first.path).mode & 0o777, 0o600);
+  // Windows uses ACLs inherited from the user profile. The mode bits below are POSIX-only.
+  if (process.platform !== 'win32') assert.equal(statSync(first.path).mode & 0o777, 0o600);
   const copy = new DatabaseSync(first.path, { readOnly: true });
   const niches = (db: DatabaseSync) => Number(db.prepare('SELECT COUNT(*) AS total FROM signal_niches').get()?.total);
   assert.equal(niches(copy), niches(storage.db));
@@ -101,7 +102,7 @@ test('una base al día o nueva no tiene migraciones pendientes; a una antigua se
 test('una tabla de señales con la lista de fuentes antigua se anuncia como reconstrucción', async t => {
   const dir = await directory(t);
   const storage = currentDatabase(join(dir, 'world.sqlite'));
-  t.after(() => storage.db.close());
+  using database = storage.db;
   const definition = String(storage.db.prepare("SELECT sql FROM sqlite_master WHERE name = 'signal_raw_items'").get()?.sql);
   storage.db.exec('PRAGMA foreign_keys = OFF; PRAGMA legacy_alter_table = ON;');
   storage.db.exec(`ALTER TABLE signal_raw_items RENAME TO signal_raw_items_old; ${definition.replace(", 'stack_exchange'", '')};
@@ -161,7 +162,7 @@ test('npm run backup copia la base con su etiqueta y poda; sin base no hace nada
   const env = { ...process.env, ASSAY_DATA_DIR: dir };
   await assert.rejects(run(process.execPath, ['--disable-warning=ExperimentalWarning', script, 'antes'], { env }), /No hay base que copiar/);
   const storage = currentDatabase(join(dir, 'world.sqlite'));
-  t.after(() => storage.db.close());
+  using database = storage.db;
   const backups = join(dir, 'backups');
   const { mkdirSync } = await import('node:fs');
   mkdirSync(backups);

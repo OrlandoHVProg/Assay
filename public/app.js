@@ -1,5 +1,6 @@
 import {icon, mountIcons} from './icons.js';
 import {readCase,nextStep} from './decisions.js';
+import {renderBusiness,installBusiness} from './business.js';
 import {installHypotheses,renderHypotheses} from './hypotheses.js';
 import {interviewEvidence} from './validation.js';
 import {renderPotential} from './potential.js';
@@ -1099,7 +1100,7 @@ function renderOpportunityPanes(o,state,actions,{hasCitationNotice}){
  return {
   signal:`${signal}${real?renderPotential(o,verifiedQuotes(o),{cards:snapshot.world.opportunities,total:problemOf(o)?.signalCount,canEdit:state.open&&!state.locked&&!reviewConfirm&&o.status!=='researching'}):''}${renderSimilarNote(o)}${renderCoverageNote(o)}`,
   research:`${scope}${real?firstProof(focused,verifiedQuotes(focused)[0]):''}${renderResolutionNotice(o,{locked:state.locked,showDismiss:false,draft:keepDrafts.get(o.id)})}${report?o.reviewRequired?`<details class="fold previous-research" data-evidence="report:${id}"><summary data-focus-key="report:${id}">Informe anterior${icon('chevron')}</summary>${report}</details>`:report:'<p class="panel-note">Sin informe</p>'}${actions.research}${renderNeighborhood(o)||section('Barrio simulado',actions.neighborhood)}${o.neighborhood?actions.neighborhood:''}`,
-  idea:`${scope}${actions.hypotheses}${guidedIdea}${idea}${actions.idea}${stages}${actions.manual}`,
+  idea:`${scope}${actions.hypotheses}${guidedIdea}${idea}${actions.idea}${real&&o.caseVersion?renderBusiness(o,state.locked):''}${stages}${actions.manual}`,
   history:`${history||'<p class="panel-note">Sin decisiones registradas</p>'}${renderAttributedCost(o)}`,
  };
 }
@@ -3569,6 +3570,12 @@ async function saveHypothesis(id,body){
   throw error;
  }finally{busy.delete(key);}
 }
+installBusiness({doc:document,getCard:readOpportunity,notify:toast,save:async(id,body)=>{
+ await api(`/api/opportunities/${encodeURIComponent(id)}/business`,{method:'POST',body});
+ invalidateSignalReads();
+ await refresh({force:true});
+ toast(body.remove?'Evaluación eliminada.':'Evaluación guardada en este equipo.');
+}});
 installHypotheses({doc:document,getCard:readOpportunity,save:saveHypothesis,research:(id,task)=>reviewInvestigate(id,true,task),notify:toast});
 bindContrast({api,refresh,toast});
 void refresh();

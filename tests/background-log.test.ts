@@ -12,6 +12,7 @@ test('el segundo plano rota sus registros y conserva dos copias privadas', () =>
     for (const content of ['aaaa', 'bbbb', 'cccc', 'dddd', 'e']) writeBackgroundLog(path, Buffer.from(content), 6);
     assert.deepEqual(readdirSync(directory).sort(), ['background.log', 'background.log.1', 'background.log.2']);
     assert.deepEqual(['', '.1', '.2'].map(suffix => readFileSync(path + suffix, 'utf8')), ['dddde', 'cccc', 'bbbb']);
-    assert.ok(['', '.1', '.2'].every(suffix => (statSync(path + suffix).mode & 0o777) === 0o600));
+    // Windows uses ACLs inherited from the user profile. The mode bits below are POSIX-only.
+    if (process.platform !== 'win32') assert.ok(['', '.1', '.2'].every(suffix => (statSync(path + suffix).mode & 0o777) === 0o600));
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

@@ -243,7 +243,11 @@ try {
   assert.equal(await get('#prototype-frame').getAttribute('sandbox'), 'allow-scripts');
   await page.keyboard.press('Escape');
   await get('#prototype-dialog').waitFor({ state: 'hidden' });
+  const receipt = page.waitForResponse(r => r.url().endsWith('/a/prototype-test'), { timeout: 35000 });
   await click('[data-prototype-test="a"][data-kind="technical"]');
+  const response = await receipt;
+  assert.equal(response.status(), 200, (await response.json()).error);
+  assert.equal(card('a').prototype.checks.at(-1)?.outcome, 'passed', card('a').prototype.checks.at(-1)?.note);
   await get('.prototype-progress').filter({ hasText: 'Recorrido técnico · Superado' }).waitFor({ timeout: 16000 });
   await click('[data-evidence="prototype-human:a"] > summary');
   await get('.prototype-observation select').selectOption('assisted');

@@ -7,6 +7,7 @@ import * as navigation from '../public/navigation.js';
 import {residentToolSummary} from '../public/resident-tools.js';
 import {neighborhoodLighting} from '../public/neighborhood-model.js';
 import * as decisions from '../public/decisions.js';
+import * as business from '../public/business.js';
 import * as hypotheses from '../public/hypotheses.js';
 import {interviewEvidence} from '../public/validation.js';
 import * as contrast from '../public/contrast.js';
@@ -43,7 +44,7 @@ function ui(hash='#overview',world=createWorld(0),options:any={}) {
   get(name:string){return formValues[name]??null;}
   getAll(name:string){return Array.isArray(formValues[name])?formValues[name]:formValues[name]?[formValues[name]]:[];}
  }
- const context=vm.createContext({...navigation,...signalsView,...decisions,...contrast,...hypotheses,interviewEvidence,renderPotential,residentToolSummary,neighborhoodLighting,document,location,window:{addEventListener:(type:string,handler:Function)=>add(windowListeners,type,handler),scrollTo:()=>{}},
+ const context=vm.createContext({...navigation,...signalsView,...decisions,...contrast,...hypotheses,...business,interviewEvidence,renderPotential,residentToolSummary,neighborhoodLighting,document,location,window:{addEventListener:(type:string,handler:Function)=>add(windowListeners,type,handler),scrollTo:()=>{}},
   icon:()=>'<svg aria-hidden="true"></svg>',mountIcons:()=>{},URL,Intl,Date,AbortController,FormData,setTimeout:()=>0,clearTimeout:()=>{},setInterval:()=>0,
   // The panel keeps its filters for the session; a test that cares hands in the storage, the rest run without one.
   ...(options.storage?{sessionStorage:options.storage}:{}),

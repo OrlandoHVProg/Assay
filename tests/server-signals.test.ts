@@ -2738,7 +2738,8 @@ test('las credenciales de Reddit se guardan en la configuración privada, activa
 
   // Saved like the API key: in the private file, readable only by the owner, trimmed.
   assert.deepEqual([JSON.parse(saved()).redditClientId, JSON.parse(saved()).redditClientSecret], [REDDIT_ID, REDDIT_SECRET]);
-  assert.equal(statSync(join(directory, 'settings.json')).mode & 0o777, 0o600);
+  // Windows uses ACLs inherited from the user profile. The mode bits below are POSIX-only.
+  if (process.platform !== 'win32') assert.equal(statSync(join(directory, 'settings.json')).mode & 0o777, 0o600);
   // An empty or missing field keeps what is saved, as the settings form sends them when left blank.
   for (const body of [{ redditClientId: '', redditClientSecret: '' }, { redditClientId: null, redditClientSecret: null }, { lifeModel: LIFE_MODEL }, { redditClear: false }]) {
     assert.equal((await send(body)).status, 200, JSON.stringify(body));
@@ -2844,8 +2845,7 @@ test('una búsqueda con Reddit usa las credenciales guardadas, crea la ficha y n
   assert.match(card.limitations[0], /\(publicaciones de Reddit\)/);
 
   // Neither a credential, nor the token, nor a user name, anywhere a person or a log could read it.
-  const db = new DatabaseSync(join(directory, 'world.sqlite'), { readOnly: true });
-  t.after(() => db.close());
+  using db = new DatabaseSync(join(directory, 'world.sqlite'), { readOnly: true });
   const stored = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => JSON.stringify(db.prepare(`SELECT * FROM ${row.name}`).all()));
   for (const text of [JSON.stringify(bodies), printed, ...stored]) {
     assert.equal(REDDIT_LEAKS.test(text), false);
@@ -2982,8 +2982,7 @@ test('una búsqueda con Reddit por OpenCLI crea la ficha sin tocar ningún host 
   assert.deepEqual(blocked.sources.reddit, { available: true, reason: null, via: 'opencli' });
 
   // No user name anywhere a person or a log could read it.
-  const db = new DatabaseSync(join(directory, 'world.sqlite'), { readOnly: true });
-  t.after(() => db.close());
+  using db = new DatabaseSync(join(directory, 'world.sqlite'), { readOnly: true });
   const stored = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => JSON.stringify(db.prepare(`SELECT * FROM ${row.name}`).all()));
   for (const text of [JSON.stringify(bodies), printed, printedBlocked, ...stored]) assert.equal(/ana_encargada|bar_owner_77|tercerautor/i.test(text), false);
 });

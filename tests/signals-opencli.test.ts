@@ -384,18 +384,21 @@ const DRIVER = `
 const [moduleUrl, program, missing] = process.argv.slice(1);
 const { runOpenCli } = await import(moduleUrl);
 const limits = { timeoutMs: 15000, maxBytes: 100000 };
+// On Windows, invoke the script through Node instead of relying on a POSIX shebang.
+const launch = (args, opts) => process.platform === 'win32'
+  ? runOpenCli(process.execPath, [program, ...args], opts) : runOpenCli(program, args, opts);
 const out = {};
-out.plain = await runOpenCli(program, ['reddit', 'search', 'a b; echo $(whoami) \`id\` "q"', '--limit', '5'], limits);
-out.fail = await runOpenCli(program, ['fail'], limits);
-out.slow = await runOpenCli(program, ['slow'], { timeoutMs: 400, maxBytes: 100000 });
-out.flood = await runOpenCli(program, ['flood'], { timeoutMs: 15000, maxBytes: 5000 });
+out.plain = await launch(['reddit', 'search', 'a b; echo $(whoami) \`id\` "q"', '--limit', '5'], limits);
+out.fail = await launch(['fail'], limits);
+out.slow = await launch(['slow'], { timeoutMs: 400, maxBytes: 100000 });
+out.flood = await launch(['flood'], { timeoutMs: 15000, maxBytes: 5000 });
 out.missing = await runOpenCli(missing, ['reddit'], limits);
 const started = Date.now();
-out.helper = await runOpenCli(program, ['helper'], limits);
+out.helper = await launch(['helper'], limits);
 out.helperMs = Date.now() - started;
 const controller = new AbortController();
 setTimeout(() => controller.abort(), 200);
-out.aborted = await runOpenCli(program, ['slow'], { ...limits, signal: controller.signal });
+out.aborted = await launch(['slow'], { ...limits, signal: controller.signal });
 console.log(JSON.stringify(out));
 `;
 
@@ -414,6 +417,7 @@ test('OpenCLI: el ejecutor real lanza un solo proceso sin shell, en una carpeta 
 
   // Outside it, in a process of its own with the short PATH launchd gives a service and a key that must not travel.
   const environment: Record<string, string> = { HOME: directory, TMPDIR: realpathSync(tmpdir()), PATH: '/usr/bin:/bin:/usr/sbin:/sbin', ANTHROPIC_API_KEY: 'sk-ant-clave-de-prueba', REDDIT_CLIENT_SECRET: 'secreto-de-prueba', OPENCLI_DAEMON_PORT: '19825' };
+  if (process.platform === 'win32') Object.assign(environment,{ TEMP: realpathSync(tmpdir()), SystemRoot: process.env.SystemRoot });
   const printed = await new Promise<string>((resolve, reject) => execFile(process.execPath,
     ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', DRIVER, new URL('../src/signals/opencli.ts', import.meta.url).href, program, join(directory, 'bin', 'no-existe')],
     { env: environment, timeout: 50_000, maxBuffer: 2_000_000 }, (error, stdout, stderr) => error ? reject(new Error(`${error.message}\n${stderr}`)) : resolve(stdout)));
@@ -427,8 +431,8 @@ test('OpenCLI: el ejecutor real lanza un solo proceso sin shell, en una carpeta 
   assert.deepEqual(seen.argv, ['reddit', 'search', 'a b; echo $(whoami) `id` "q"', '--limit', '5']);
   assert.equal(seen.cwd, realpathSync(tmpdir()));
   // The folder of node goes first in PATH, so the script finds its interpreter under launchd.
-  assert.equal(seen.path, `${dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin`);
-  assert.deepEqual(seen.names.filter((name: string) => !name.startsWith('__')), ['HOME', 'OPENCLI_DAEMON_PORT', 'PATH', 'TMPDIR']);
+  assert.equal(seen.path, dirname(process.execPath) + (process.platform === 'win32' ? ';' : ':') + environment.PATH);
+  assert.deepEqual(seen.names.filter((name: string) => !name.startsWith('__') && !(process.platform === 'win32' && /^(SystemRoot|TEMP|SystemDrive|WINDIR)$/i.test(name))), ['HOME', 'OPENCLI_DAEMON_PORT', 'PATH', 'TMPDIR']);
   assert.equal(seen.stdin, false);
 
   assert.deepEqual([out.fail.code, out.fail.failure, parseOpenCliAnswer(out.fail.stdout)], [1, null, { ok: false, code: 'SECURITY_BLOCK', message: 'blocked' }]);

@@ -604,7 +604,8 @@ test('la configuración conserva la clave en privado y nunca la devuelve al nave
   assert.equal(result.body.budget.configured, true);
   assert.ok(!JSON.stringify(result.body).includes(fakeKey));
   assert.ok((await readFile(join(directory, 'settings.json'), 'utf8')).includes(fakeKey));
-  assert.equal((await stat(join(directory, 'settings.json'))).mode & 0o777, 0o600);
+  // Windows uses ACLs inherited from the user profile. The mode bits below are POSIX-only.
+  if (process.platform !== 'win32') assert.equal((await stat(join(directory, 'settings.json'))).mode & 0o777, 0o600);
   assert.equal((await request('/data/settings.json')).status, 404);
 });
 

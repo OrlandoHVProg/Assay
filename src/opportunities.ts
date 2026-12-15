@@ -11,7 +11,7 @@ type Case = {
  diagnosticOnly?: boolean; research?: any; researchError?: unknown; researchAttemptedAt?: number;
  autoResearchAttemptedAt?: number; manualResearchOnly?: boolean; reviewRequired?: unknown;
  provenance?: unknown; signalEvidence?: unknown; idea?: unknown; ideaStale?: unknown;
- researchRevision?: unknown; ideaResearchRevision?: unknown; interviewReview?: unknown; contrastTests?: unknown; findings?: unknown; hypotheses?: unknown;
+ researchRevision?: unknown; ideaResearchRevision?: unknown; interviewReview?: unknown; contrastTests?: unknown; findings?: unknown; hypotheses?: unknown; business?: unknown;
  signalNature?: unknown; captive?: unknown; solver?: unknown; researchPriority?: unknown; promotedBy?: unknown;
 };
 type Evidence = { id: string; source?: string; kind?: string; outcome?: string };
@@ -193,6 +193,7 @@ export function activeHypothesisCount(opportunity: Case): number {
 function hasManualWork(opportunity: Case): boolean {
  return (Array.isArray(opportunity.contrastTests)&&opportunity.contrastTests.length>0)
   || (Array.isArray(opportunity.findings)&&opportunity.findings.length>0)
+  || (Array.isArray(opportunity.business)&&opportunity.business.length>0)
   || activeHypothesisCount(opportunity)>0;
 }
 

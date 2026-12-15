@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { readFile, writeFile, mkdir, chmod, stat, rm } from 'node:fs/promises';
 import { existsSync, renameSync } from 'node:fs';
-import { resolve, dirname, join, extname } from 'node:path';
+import { resolve, dirname, join, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnvFile } from 'node:process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -29,6 +29,7 @@ import { researchOutcomes } from './research-outcomes.ts';
 import { cohortReport } from './cohort.ts';
 import { PANEL_VIEWS, projectWorld, searchOpportunities, caseVersion, isCurrentApproval, visibleReport, waitingCondition } from './panel-state.ts';
 import type { PanelView } from './panel-state.ts';
+import { basis, evaluateBusiness } from '../public/economics.js';
 import { conflictingTest } from '../public/validation.js';
 import { observationPatch, setRelated } from './contrast.ts';
 import { changeHypothesis, stageTask, storeTaskReport, taskDetails, taskResearch } from './hypotheses.ts';
@@ -2050,6 +2051,25 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
         return json(response, 200, { ...quote, caseVersion: version,
           ...(taskId && { hypothesisId: taskId, quoteKey: taskQuoteKey(version, taskId, quote.maxUsd) }) });
       }
+      const businessRoute = pathname.match(/^\/api\/opportunities\/([a-zA-Z0-9_-]+)\/business$/);
+      if (businessRoute && request.method === 'POST') {
+        const body = await readJson(request);
+        const id = businessRoute[1];
+        await engine.mutate(world => {
+          if (closed || jobs.has(id)) throw new Error('Espera a que termine el encargo de esta ficha.');
+          const card = world.opportunities.find(item => item.id === id);
+          if (!card || !body.caseVersion) throw new Error('Vuelve a abrir la oportunidad para actualizar su versión.');
+          requireCurrentCase(card, body.caseVersion);
+          const taskId = body.taskId ?? '';
+          const task = card.hypotheses?.find(item => !item.archived && item.id === taskId);
+          if (taskId !== '' && !task) throw new Error('Selecciona una tarea vigente de la ficha.');
+          const keep = (card.business ?? []).filter(item => item.taskId !== taskId);
+          if (body.remove !== true) keep.push({ ...evaluateBusiness(body), taskId, basis: basis(card, task), savedAt: currentTime() });
+          if (keep.length) card.business = keep;
+          else delete card.business;
+        });
+        return json(response, 200, { saved: true });
+      }
       const hypothesisRoute = pathname.match(/^\/api\/opportunities\/([a-zA-Z0-9_-]+)\/hypotheses$/);
       if (hypothesisRoute && request.method === 'POST') {
         const body = await readJson(request);
@@ -2152,9 +2172,9 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       const prototypeMatch = pathname.match(/^\/prototypes\/([a-f0-9-]{36})\/index\.html$/);
       const publicPath = pathname === '/' ? 'index.html' : pathname.slice(1);
       const file = prototypeMatch ? join(dataDir, 'prototypes', prototypeMatch[1], 'index.html') : resolve(ROOT, 'public', publicPath);
-      if (!prototypeMatch && !file.startsWith(join(ROOT, 'public') + '/')) return json(response, 403, { error: 'Ruta no permitida.' });
+      if (!prototypeMatch && !file.startsWith(join(ROOT, 'public') + sep)) return json(response, 403, { error: 'Ruta no permitida.' });
       if (pathname.includes('\0') || !existsSync(file) || !(await stat(file)).isFile()) return json(response, 404, { error: 'Archivo no encontrado.' });
-      const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+      const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
       const csp = prototypeMatch
         ? "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
         : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -2218,7 +2238,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   return {
     server, handler, engine, ledger, storage, signals, operations, snapshot, runObservation: startObserverJob, runScheduledSignals,
     async listen(port = 4317) {
-      await new Promise<void>((accept, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', () => { server.off('error', reject); accept(); }); });
+      await new Promise<void>((accept, reject) => { server.once('error', reject); server.listen(port, process.env.ASSAY_CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1', () => { server.off('error', reject); accept(); }); });
       const address = server.address();
       return `http://127.0.0.1:${typeof address === 'object' && address ? address.port : port}`;
     },
