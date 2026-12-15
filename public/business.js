@@ -38,6 +38,7 @@ function editor(card, task, item) {
       ${!task&&card.idea?.whoPays?`<p>Pagador propuesto · ${esc(card.idea.whoPays)}</p>`:''}
       ${quotes.length?`<details><summary>Consultar citas de la ficha (${quotes.length})</summary><ol>${quotes.map(q=>`<li>${esc(q.quote)}</li>`).join('')}</ol></details>`:''}
       <p class="field-help">Una nota alta es favorable. Deja «Sin datos» si falta evidencia. Solo pesan los criterios evaluados. La confianza baja si falta información.</p>
+      <button type="button" class="text-button" data-forecast>Ir a los escenarios mensuales ↓</button>
       <div class="business-result" role="status"></div>
       ${factors.map(([key,label,initial,hint])=>{
         const row=item?.ratings[key];
@@ -53,7 +54,7 @@ function editor(card, task, item) {
           </div>
         </fieldset>`;
       }).join('')}
-      <h3>Escenarios mensuales</h3>
+      <h3 tabindex="-1" data-forecast-heading>Escenarios mensuales</h3>
       <p>Importes en USD antes de impuestos y de tu sueldo. Incluye las altas en el total de clientes. Escribe 0 si un gasto no aplica.</p>
       ${scenarios.map((label,i)=>`<details class="business-plan" ${i===1?'open':''}><summary>${label} <span data-total="${i}"></span></summary>
         <div class="business-fields">${assumptions.map(([key,title])=>`<label>${title}<input type="number" min="0" max="${key==='fee'?100:1000000}" step="${['customers','newCustomers'].includes(key)?1:0.01}" name="${i}-${key}" value="${esc(item?.plans?.[i]?.[key])}"></label>`).join('')}</div>
@@ -80,6 +81,11 @@ export function installBusiness({doc,getCard,save,notify}) {
     dialog.onclose=()=>dialog.remove();
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     const form=dialog.querySelector('form'), error=form.querySelector('[role=alert]');
+    form.querySelector('[data-forecast]').onclick=()=>{
+      const heading=form.querySelector('[data-forecast-heading]');
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'start'});
+    };
     const value=name=>form.elements.namedItem(name).value;
     const number=name=>value(name)===''?null:Number(value(name));
     function preview(strict) {

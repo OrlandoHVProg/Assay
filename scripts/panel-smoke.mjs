@@ -527,7 +527,7 @@ try {
     await settings.getByLabel('Renovación del ciclo').selectOption('monthly');
     await settings.getByLabel('Día de renovación').fill('0');
     await settings.getByRole('tab', {name:'Presupuesto'}).press('ArrowLeft');
-    await settings.getByRole('tab', {name:'Claude', selected:true}).waitFor();
+    await settings.getByRole('tab', {name:'IA', selected:true}).waitFor();
     await settings.getByRole('button', { name: 'Guardar', exact: true }).click();
     await settings.locator('#settings-budget:not([hidden]) #billing-day:focus').waitFor();
     assert.deepEqual((await settingsAnchors()).slice(0,2), monthlyAnchors.slice(0,2));

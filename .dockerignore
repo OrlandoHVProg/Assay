@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!src/
+!src/**
+!public/
+!public/**
+!scripts/
+!scripts/demo.mjs
+!LICENSE
+!THIRD_PARTY_NOTICES.md

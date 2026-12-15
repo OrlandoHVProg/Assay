@@ -5,11 +5,11 @@
 .business-action > div:not(:empty) { flex:1 1 16rem; }
 .business-action > div:empty { display:none; }
 .business-action .button { min-height:44px; }
-dialog.business-dialog { --dialog-size:48rem; width:min(45rem,calc(100vw - 1.5rem)); background:var(--campo); overflow-wrap:anywhere; }
+dialog.business-dialog:has(> form > .dialog-body) { --dialog-size:48rem; width:min(45rem,calc(100vw - 1.5rem)); background:var(--campo); overflow-wrap:anywhere; }
 .business-dialog fieldset { border:0; border-top:1px solid var(--linea); padding:var(--s-2) 0 0; margin:var(--s-4) 0 var(--s-5); min-width:0; }
 .business-dialog legend { padding-right:var(--s-2); font-weight:650; }
 .business-dialog label { display:grid; align-content:end; gap:var(--s-1); font-size:var(--t-3); font-weight:550; min-width:0; }
-.business-dialog :is(select,input,textarea) { width:100%; min-width:0; min-height:44px; font-size:1rem; }
+.business-dialog :is(select,input,textarea) { width:100%; min-width:0; min-height:44px; font-size:1rem; margin:0; }
 .business-fields { display:grid; grid-template-columns: minmax(0,1.35fr) minmax(0,.7fr) minmax(0,1fr); gap:var(--s-3); }
 .business-plan .business-fields { grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr)); margin-block:var(--s-3); }
 .business-dialog summary { cursor:pointer; padding:var(--s-3) 0; min-height:44px; font-weight:600; color:var(--accion); }
@@ -19,8 +19,9 @@ dialog.business-dialog { --dialog-size:48rem; width:min(45rem,calc(100vw - 1.5re
 .business-result { position:sticky; top:calc(-1 * var(--s-4)); padding:var(--s-3) 0; background:var(--campo); color:var(--accion); font-weight:650; z-index:1; }
 .business-dialog [role=alert]:not(:empty) { flex:1 1 16rem; }
 @media(max-width:520px) {
-  dialog.business-dialog { --dialog-inset:var(--s-3); }
+  dialog.business-dialog:has(> form > .dialog-body) { --dialog-inset:var(--s-3); }
   .business-fields { grid-template-columns: minmax(0,1fr) minmax(0,5rem); gap:var(--s-2); }
   .business-fields label:last-child { grid-column:1/-1; }
   .business-result { position:static; }
 }
+.business-dialog [data-forecast-heading] { scroll-margin-block-start:5rem; }
