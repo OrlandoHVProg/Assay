@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tablero · Assay</title>
+  <link rel="stylesheet" href="./tablero.css">
+  <script defer src="./demo.js"></script>
+  <script defer src="./tablero.js"></script>
+</head>
+<body>
+  <a class="skip" href="#tablero">Ir al tablero</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="identity" href="./tablero.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Assay</a>
+      <nav class="variants" aria-label="Propuestas">
+        <a href="./mesa.html">Mesa</a>
+        <a href="./tablero.html" aria-current="page">Tablero</a>
+      </nav>
+      <span class="demo-label">Datos de prueba</span>
+    </div>
+  </header>
+  <main id="tablero" class="workspace" tabindex="-1">
+    <header class="workspace-head">
+      <h1>Tablero</h1>
+      <details class="panel-links" id="panel-links" hidden>
+        <summary>Panel de Assay</summary>
+        <ul id="panel-links-list" aria-label="Vistas de Assay"></ul>
+      </details>
+    </header>
+    <p id="board-announcement" class="sr-only" role="status"></p>
+    <form id="board-filters" class="board-filters" role="search" aria-label="Buscar fichas">
+      <label class="filter-field">
+        <span>Buscar fichas</span>
+        <input id="idea-search" type="search" placeholder="Título, nicho o cita" autocomplete="off" maxlength="160" spellcheck="false">
+      </label>
+      <div class="filter-field">
+        <label for="idea-niche">Nicho</label>
+        <select id="idea-niche"><option value="">Todos los nichos</option></select>
+      </div>
+      <label class="filter-field">
+        <span>Mostrar</span>
+        <select id="idea-scope">
+          <option value="">Todas las fichas</option>
+          <option value="decision">Por decidir</option>
+          <option value="origins">3 o más orígenes</option>
+        </select>
+      </label>
+    </form>
+    <div id="filter-summary" class="filter-summary" hidden>
+      <p id="filter-results" role="status"></p>
+      <button id="clear-filters" type="button" class="text-button">Limpiar filtros</button>
+      <div id="matching-stages" class="matching-stages" hidden></div>
+    </div>
+    <nav id="stage-nav" class="stage-nav" aria-label="Etapas del tablero"></nav>
+    <div id="board" class="board"></div>
+    <details id="archive" class="archive">
+      <summary><span>En espera y archivadas <span id="archive-count" class="archive-count"></span></span></summary>
+      <div id="archive-board" class="archive-board"></div>
+    </details>
+    <footer class="board-footer">
+      <button id="reset-open" class="text-button" type="button">Restablecer ejemplo</button>
+    </footer>
+  </main>
+  <dialog id="case-dialog" class="case-dialog" aria-labelledby="case-title">
+    <div class="drawer-layout">
+      <div class="drawer-toolbar">
+        <p id="case-stage"></p>
+        <button id="case-close" class="quiet-button" type="button">Volver al tablero</button>
+      </div>
+      <nav id="case-nav" class="case-nav" aria-label="Secciones de la ficha"></nav>
+      <div id="case-body" class="drawer-body"></div>
+      <div id="case-actions" class="drawer-actions"></div>
+    </div>
+  </dialog>
+  <dialog id="reset-dialog" class="reset-dialog" aria-labelledby="reset-title">
+    <form method="dialog">
+      <h2 id="reset-title">¿Restablecer el tablero?</h2>
+      <p>Se borrarán tus decisiones de esta prueba y volverán las fichas iniciales.</p>
+      <div class="button-row">
+        <button type="submit" class="quiet-button" value="cancel" autofocus>Cancelar</button>
+        <button type="submit" class="solid-button" value="reset">Restablecer</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

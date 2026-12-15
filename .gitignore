@@ -1,0 +1,24 @@
+# Datos privados: base SQLite, clave de API (settings.json), copias y prototipos generados.
+data/
+.env
+.env.*
+!.env.example
+node_modules/
+coverage/
+*.log
+# Copias ZIP del código anteriores a git.
+artifacts/
+# Capturas de revisión de impeccable (regenerables, ~50 MB).
+.impeccable/review/
+# Grafo de graphify (local, regenerable).
+graphify-out/
+.DS_Store
+*.db
+*.db-*
+*.sqlite*
+*.bundle
+*.pem
+backups/
+settings.json
+playwright-report/
+test-results/

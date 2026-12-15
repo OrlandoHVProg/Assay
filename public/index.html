@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es" data-panel-reads="view">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5f2">
+  <meta name="description" content="Assay: problemas reales con cita literal y enlace a su fuente, cribados hasta ideas de app que merece la pena contrastar.">
+  <title>Señales · Assay</title>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/vendor/inter/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/neighborhood3d.css">
+  <link rel="stylesheet" href="/mesa-opportunities.css">
+  <link rel="stylesheet" href="/mesa-signals.css">
+  <link rel="stylesheet" href="/mesa-secondary.css">
+  <link rel="stylesheet" href="/contrast.css">
+  <link rel="stylesheet" href="/mesa-decision.css">
+  <link rel="stylesheet" href="/hypotheses.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <div class="app-shell">
+    <header class="rail">
+      <div class="rail-inner">
+        <a class="brand" href="#signals" data-view="signals" aria-label="Assay, ir a Señales"><span class="brand-mark" data-icon="brand"></span><span>Assay</span></a>
+        <nav class="rail-nav" aria-label="Navegación principal">
+          <a class="nav-item" href="#signals" data-view="signals" aria-current="page"><span data-icon="signal"></span><span>Señales</span></a>
+          <a class="nav-item" href="#niches" data-view="niches"><span data-icon="overview"></span><span>Nichos</span></a>
+          <a class="nav-item" href="#opportunities" data-view="opportunities"><span data-icon="card"></span><span>Oportunidades</span></a>
+          <a class="nav-item" href="#budget" data-view="budget"><span data-icon="chart"></span><span>Consumo</span></a>
+          <a class="nav-item" href="#overview" data-view="overview" data-nav-group="barrio"><span data-icon="home"></span><span>Simulación</span></a>
+        </nav>
+        <div class="rail-foot">
+          <details class="connection-panel" id="connection-panel">
+            <summary class="service-summary" id="service-summary" aria-describedby="service-summary-detail" title="Presupuesto de investigación">
+              <span class="service-gauge" aria-hidden="true">
+                <svg viewBox="0 0 32 32" focusable="false">
+                  <circle class="gauge-track" cx="16" cy="16" r="13"/>
+                  <circle class="gauge-used" id="research-gauge-used" cx="16" cy="16" r="13" pathLength="100" stroke-dasharray="0 100"/>
+                </svg>
+                <span>$</span>
+              </span>
+              <span class="sr-only">Presupuesto de investigación</span>
+            </summary>
+            <span id="service-summary-detail" hidden>Cargando el presupuesto</span>
+            <div class="service-panel">
+              <p class="claude-state" id="claude-state" role="status"></p>
+              <section class="deposit" id="research-deposit" aria-labelledby="deposit-title"><div class="deposit-head"><h2 id="deposit-title">Investigación</h2></div></section>
+              <a class="text-button" href="#budget" data-view="budget">Ver consumo<span data-icon="chevron"></span></a>
+            </div>
+          </details>
+          <button class="rail-settings" data-action="settings" aria-label="Configuración" title="Configuración"><span data-icon="settings"></span><span class="rail-settings-label">Configuración</span></button>
+        </div>
+      </div>
+      <p class="link-state" id="sync-status" role="status" hidden></p>
+    </header>
+    <div class="workspace">
+      <main id="main" tabindex="-1">
+        <header class="page-head">
+          <h1 id="page-title">Señales</h1>
+          <div class="barrio-bar" id="barrio-bar" hidden>
+            <span><strong id="city-name">Puerto Claro</strong> · <a id="sim-day" href="#conversations/days" data-view="conversations" data-section="days">Día —</a></span>
+            <span><span class="barrio-clock" id="sim-clock">—:—</span> <span id="sim-date">—</span></span>
+            <span class="barrio-field"><label for="speed-select">Velocidad</label><select id="speed-select" aria-describedby="effective-speed"><option value="1">1×</option><option value="3">3×</option><option value="6">6×</option><option value="12">12×</option><option value="24">24×</option><option value="48">48×</option></select><span id="effective-speed"></span><span id="simulation-wait" role="status"></span></span>
+            <button class="button" id="pause-button" data-action="pause" aria-label="Pausar simulación"><span data-icon="pause"></span><span>Pausar</span></button>
+            <button class="button primary" data-action="intervene"><span data-icon="plus"></span>Intervenir</button>
+          </div>
+        </header>
+        <nav class="barrio-tabs" id="barrio-tabs" aria-label="Vistas de simulación" hidden>
+          <a class="nav-item" href="#overview" data-view="overview">Resumen</a>
+          <a class="nav-item" href="#residents" data-view="residents" data-section="people">Habitantes</a>
+          <a class="nav-item" href="#residents/households" data-view="residents" data-section="households">Hogares</a>
+          <a class="nav-item" href="#residents/council" data-view="residents" data-section="council">Mentores</a>
+          <a class="nav-item" href="#conversations" data-view="conversations">Actividad</a>
+        </nav>
+        <div id="system-banner" class="notice" hidden></div>
+        <p id="view-status" class="sr-only" role="status" aria-live="polite"></p>
+        <div id="view-content" aria-live="off"><div class="loading-state"><span class="loading-ring"></span><h2>Cargando</h2></div></div>
+      </main>
+    </div>
+  </div>
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="resident-drawer" id="resident-drawer" role="dialog" aria-modal="true" aria-labelledby="resident-drawer-title" hidden><div class="drawer-head"><button class="icon-button" data-action="close-resident" aria-label="Cerrar perfil"><span data-icon="close"></span></button></div><div id="resident-detail"></div></aside>
+  <dialog id="intervention-dialog" aria-labelledby="intervention-title"><form id="intervention-form"><div class="dialog-heading"><div><h2 id="intervention-title">Intervenir</h2></div><button type="button" class="icon-button" data-close-dialog="intervention-dialog" aria-label="Cerrar intervención"><span data-icon="close"></span></button></div><div class="dialog-body"><fieldset class="type-options"><legend class="sr-only">Tipo de intervención</legend><label><input type="radio" name="kind" value="event" checked><span>Evento</span></label><label><input type="radio" name="kind" value="tool"><span>Herramienta</span></label><label><input type="radio" name="kind" value="question"><span>Pregunta</span></label></fieldset><label class="form-label" for="intervention-name">Título</label><input id="intervention-name" name="title" required maxlength="180" autofocus><label class="form-label" for="intervention-description">Detalles</label><textarea id="intervention-description" name="description" required rows="4" maxlength="3000"></textarea><fieldset class="recipient-fieldset"><legend class="form-label">Destinatarios</legend><p class="field-help">Si dejas la lista sin marcar, llega a todos.</p><div class="recipient-options" id="recipient-options"></div></fieldset><p class="form-error" id="intervention-error" role="alert" hidden></p></div><div class="dialog-footer"><button class="button" type="button" data-close-dialog="intervention-dialog">Cancelar</button><button class="button primary" type="submit">Compartir</button></div></form></dialog>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form" novalidate>
+      <div class="dialog-heading"><h2 id="settings-title" tabindex="-1" autofocus>Configuración</h2><button type="button" class="icon-button" data-close-dialog="settings-dialog" aria-label="Cerrar configuración"><span data-icon="close"></span></button></div>
+      <div id="settings-tabs" class="settings-tabs" role="tablist" aria-label="Configuración">
+        <button type="button" id="settings-tab-claude" role="tab" data-settings-pane="claude" aria-selected="true" aria-controls="settings-claude">Claude</button>
+        <button type="button" id="settings-tab-budget" role="tab" data-settings-pane="budget" aria-selected="false" aria-controls="settings-budget" tabindex="-1">Presupuesto</button>
+        <button type="button" id="settings-tab-reddit" role="tab" data-settings-pane="reddit" aria-selected="false" aria-controls="settings-reddit" tabindex="-1">Reddit</button>
+      </div>
+      <div class="dialog-body">
+      <section class="settings-section" id="settings-claude" role="tabpanel" aria-labelledby="settings-tab-claude" data-settings-pane="claude">
+        <div class="settings-fields">
+          <label class="form-label" for="api-key">Clave de API de Anthropic</label><input type="password" id="api-key" name="apiKey" autocomplete="new-password" spellcheck="false" aria-describedby="key-help">
+          <p class="field-help" id="key-help">Se guarda en este equipo.</p>
+          <div class="form-grid">
+            <div><label class="form-label" for="life-model">Captación y clasificación</label><select id="life-model" name="lifeModel" disabled></select></div>
+            <div><label class="form-label" for="research-model">Modelo de investigación</label><select id="research-model" name="researchModel" disabled></select></div>
+          </div>
+          <p class="field-help">La búsqueda, extracción y clasificación se cargan a Investigación. Los residentes usan el mismo modelo con la partida Vida diaria.</p>
+          <p class="field-help" id="coverage-model"></p>
+          <div class="models-controls">
+            <button type="button" class="button" id="load-models" disabled>Cargar modelos</button>
+            <p class="field-help" id="models-status" role="status"></p>
+          </div>
+        </div>
+      </section>
+      <section class="settings-section" id="settings-budget" role="tabpanel" aria-labelledby="settings-tab-budget" data-settings-pane="budget" hidden>
+        <div class="settings-fields">
+          <label class="form-label" for="billing-mode">Renovación del ciclo</label>
+          <select id="billing-mode" name="billingMode"><option value="monthly">Mensual</option><option value="fixed">Fechas fijas</option></select>
+          <div class="billing-variants">
+          <div id="billing-monthly"><label class="form-label" for="billing-day">Día de renovación</label><input id="billing-day" type="number" name="billingDay" min="1" max="31" step="1" value="16" required aria-describedby="billing-help"><p class="field-help" id="billing-help">A las 00:00 UTC.</p></div>
+          <div class="form-grid" id="billing-fixed" hidden><div><label class="form-label" for="billing-start">Inicio del ciclo</label><input id="billing-start" type="date" name="billingCycleStart"></div><div><label class="form-label" for="billing-end">Fin del ciclo</label><input id="billing-end" type="date" name="billingCycleEnd"></div></div>
+          </div>
+          <div class="form-grid allocation-grid"><div><label class="form-label" for="life-budget">Vida diaria <span>USD</span></label><input id="life-budget" type="number" min="0" step="0.01" name="life" value="55" required></div><div><label class="form-label" for="research-budget">Investigación <span>USD</span></label><input id="research-budget" type="number" min="0" step="0.01" name="research" value="20" required></div><div><label class="form-label" for="margin-budget">Prototipos y margen <span>USD</span></label><input id="margin-budget" type="number" min="0" step="0.01" name="margin" value="10" required></div></div>
+          <div class="budget-total"><span>Límite local del ciclo</span><strong id="settings-budget-total">85,00 USD</strong></div>
+          <p class="field-help" id="settings-budget-help" role="status"></p>
+          <label class="checkbox-option"><input id="change-budget-limit" name="changeBudgetLimit" type="checkbox" aria-describedby="settings-budget-help"><span><strong>Cambiar el límite a la suma de las partidas</strong><small>Si lo dejas sin marcar, se conserva el límite actual.</small></span></label>
+          <label class="checkbox-option"><input id="pilot-enabled" name="pilotEnabled" type="checkbox" checked><span><strong>Piloto</strong><small>5 USD o 24 h activas. Bloquea búsqueda e investigación.</small></span></label></div>
+      </section>
+      <section class="settings-section" id="settings-reddit" role="tabpanel" aria-labelledby="settings-tab-reddit" data-settings-pane="reddit" hidden>
+        <div class="settings-fields">
+          <span class="status-chip" id="reddit-state">Sin configurar</span>
+          <p class="field-help" id="reddit-via" hidden>Busca con tu sesión de Reddit en Chrome. Necesita Chrome abierto.</p>
+          <p class="field-help" id="reddit-check"></p>
+          <details class="fold reddit-app" id="reddit-app" open><summary>Usar una aplicación de Reddit<span data-icon="chevron"></span></summary>
+          <div class="form-grid"><div><label class="form-label" for="reddit-client-id">Identificador de la aplicación</label><input id="reddit-client-id" name="redditClientId" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="reddit-help"></div><div><label class="form-label" for="reddit-client-secret">Secreto de la aplicación</label><input type="password" id="reddit-client-secret" name="redditClientSecret" maxlength="200" autocomplete="new-password" spellcheck="false" aria-describedby="reddit-help"></div></div><p class="field-help" id="reddit-help">Aplicación de tipo «script» en reddit.com/prefs/apps.</p>
+          <label class="checkbox-option" id="reddit-clear-option" hidden><input id="reddit-clear" name="redditClear" type="checkbox"><span><strong>Borrar credenciales</strong></span></label></details></div>
+      </section>
+      </div>
+      <div class="dialog-footer"><p class="form-error" id="settings-error" role="alert" hidden></p><button class="button" type="button" data-close-dialog="settings-dialog">Cancelar</button><button class="button primary" type="submit">Guardar</button></div>
+    </form>
+  </dialog>
+  <dialog id="prototype-dialog" class="prototype-dialog" aria-labelledby="prototype-title"><div class="dialog-heading"><div><h2 id="prototype-title">Prototipo</h2></div><button type="button" class="icon-button" data-close-dialog="prototype-dialog" aria-label="Cerrar prototipo"><span data-icon="close"></span></button></div><iframe id="prototype-frame" title="Vista previa del prototipo" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><div class="dialog-footer"><a class="button" id="prototype-link" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña<span data-icon="external"></span></a></div></dialog>
+  <dialog id="opportunity-review-dialog" aria-labelledby="opportunity-review-title"><form id="opportunity-review-form"><div class="dialog-heading"><h2 id="opportunity-review-title">Descartar oportunidad</h2><button type="button" class="icon-button" data-close-dialog="opportunity-review-dialog" aria-label="Cerrar"><span data-icon="close"></span></button></div><div class="dialog-body"><label class="form-label" id="opportunity-review-label" for="opportunity-review-reason">Motivo</label><textarea id="opportunity-review-reason" name="reason" required minlength="3" maxlength="2000" rows="4" autofocus></textarea><details class="fold" id="opportunity-review-evidence" hidden><summary>Vincular acontecimientos del barrio<span data-icon="chevron"></span></summary><div id="opportunity-review-options" class="review-evidence-options"></div></details><div id="opportunity-review-source-field" hidden><label class="form-label" for="opportunity-review-source">Fuente <span>opcional</span></label><input id="opportunity-review-source" type="url" name="sourceUrl" maxlength="4096" placeholder="https://"></div><p class="form-error" id="opportunity-review-error" role="alert" hidden></p></div><div class="dialog-footer"><button type="button" class="button" data-close-dialog="opportunity-review-dialog">Cancelar</button><button id="opportunity-review-submit" type="submit" class="button primary">Descartar</button></div></form></dialog>
+  <dialog id="niche-dialog" aria-labelledby="niche-title"><form id="niche-form" novalidate><div class="dialog-heading"><div><h2 id="niche-title">Nuevo nicho</h2></div><button type="button" class="icon-button" data-close-dialog="niche-dialog" aria-label="Cerrar nicho"><span data-icon="close"></span></button></div><div class="dialog-body"><label class="form-label" for="niche-name">Nombre</label><input id="niche-name" name="name" required maxlength="80" autocomplete="off" autofocus><label class="form-label" for="niche-description">Descripción <span>opcional</span></label><textarea id="niche-description" name="description" rows="2" maxlength="600"></textarea><div class="form-grid"><div><label class="form-label" for="niche-language">Idioma de las quejas</label><select id="niche-language" name="language"><option value="es">Español</option><option value="en">Inglés</option></select></div><div><label class="form-label" for="niche-country">País de App Store</label><input id="niche-country" name="country" required maxlength="2" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="niche-country-help"><p class="field-help" id="niche-country-help">Ejemplos: es, mx, us.</p></div></div><p class="field-help" id="niche-lines-help">Hasta 8 por lista, una por línea.</p><label class="form-label" for="niche-app-terms">Términos de App Store</label><textarea id="niche-app-terms" name="appStoreTerms" rows="3" spellcheck="false" aria-describedby="niche-lines-help"></textarea><label class="form-label" for="niche-hn">Consultas de Hacker News</label><textarea id="niche-hn" name="hnQueries" rows="3" spellcheck="false" aria-describedby="niche-lines-help"></textarea><label class="form-label" for="niche-stack">Consultas de Stack Exchange</label><textarea id="niche-stack" name="stackQueries" rows="3" spellcheck="false" aria-describedby="niche-lines-help niche-stack-help"></textarea><p class="field-help" id="niche-stack-help">En inglés. Por defecto, Software Recommendations. Para otro sitio, usa su prefijo, como «webapps: split expenses».</p><label class="form-label" for="niche-reddit">Consultas de Reddit</label><textarea id="niche-reddit" name="redditQueries" rows="3" spellcheck="false" aria-describedby="niche-lines-help niche-reddit-help"></textarea><p class="field-help" id="niche-reddit-help">Admite subreddit:spain, comillas y OR.</p><label class="form-label" for="niche-web">Consultas web</label><textarea id="niche-web" name="webQueries" rows="3" spellcheck="false" aria-describedby="niche-lines-help"></textarea><details class="fold niche-advanced" id="niche-communities"><summary>GitHub Issues y Discourse<span data-icon="chevron"></span></summary>
+<p class="field-help">Hasta cuatro por fuente, uno por línea. Para usarlos, marca la fuente al buscar. El análisis consume presupuesto.</p>
+<label class="form-label" for="niche-github">Repositorios públicos de GitHub</label>
+<textarea id="niche-github" name="githubRepos" rows="2" placeholder="propietario/proyecto" spellcheck="false"></textarea>
+<label class="form-label" for="niche-discourse">Canales RSS de Discourse</label>
+<textarea id="niche-discourse" name="discourseFeeds" rows="2" placeholder="https://meta.discourse.org/tag/feedback.rss" spellcheck="false" aria-describedby="niche-hosts"></textarea>
+<p class="field-help" id="niche-hosts"></p></details>
+<details class="fold niche-advanced" id="niche-guided"><summary>Buscar reseñas en otro canal<span data-icon="chevron"></span></summary>
+<label class="form-label" for="niche-site">Sitio para la búsqueda web</label>
+<select id="niche-site"><option value="play.google.com">Google Play</option><option value="chromewebstore.google.com">Chrome Web Store</option><option value="addons.mozilla.org">Firefox Add-ons</option><option value="marketplace.atlassian.com">Atlassian Marketplace</option><option value="g2.com">G2</option><option value="capterra.com">Capterra</option><option value="producthunt.com">Product Hunt</option><option value="community.shopify.com">Comunidad de Shopify</option><option value="community.atlassian.com">Comunidad de Atlassian</option></select>
+<label class="form-label" for="niche-task">Paso que falla</label><input id="niche-task" maxlength="75" placeholder="Exportar el cuadrante a CSV">
+<p class="field-help">Añade una consulta al explorador web. Solo se ejecutará cuando se busque en este nicho, con su presupuesto habitual. Algunos sitios limitan los resultados.</p>
+<button type="button" class="button small" id="niche-add-site">Añadir consulta</button><p class="field-help" role="status" id="niche-site-result"></p>
+</details><details class="fold niche-advanced" id="niche-advanced"><summary>Apps concretas de App Store<span data-icon="chevron"></span></summary><label class="form-label" for="niche-app-ids">Identificadores numéricos</label><textarea id="niche-app-ids" name="appStoreIds" rows="2" spellcheck="false" aria-describedby="niche-app-ids-help"></textarea><p class="field-help" id="niche-app-ids-help">El número tras «id» en el enlace. Hasta 10, uno por línea. Se rotan hasta 6 por búsqueda.</p></details><label class="checkbox-option"><input id="niche-enabled" name="enabled" type="checkbox" checked><span><strong>Activo</strong><small>Entra en las búsquedas de señales.</small></span></label><details class="fold"><summary>Próximas búsquedas<span data-icon="chevron"></span></summary><ul class="field-help" id="niche-plan"></ul></details><p class="form-error" id="niche-error" role="alert" hidden></p><p class="field-help" id="niche-delete-busy" hidden>Espera a que termine el trabajo para borrar el nicho.</p></div><div class="dialog-footer"><button class="button niche-delete-open" type="button" id="niche-delete-open" aria-describedby="niche-delete-busy" hidden>Borrar nicho</button><button class="button" type="button" data-close-dialog="niche-dialog">Cancelar</button><button class="button primary" type="submit" id="niche-submit">Guardar nicho</button></div></form></dialog>
+  <dialog id="niche-delete-dialog" aria-labelledby="niche-delete-title" aria-describedby="niche-delete-text niche-delete-impact"><form id="niche-delete-form"><div class="dialog-heading"><h2 id="niche-delete-title">Borrar nicho</h2><button type="button" class="icon-button" data-close-dialog="niche-delete-dialog" aria-label="Cerrar"><span data-icon="close"></span></button></div><div class="dialog-body"><p class="dialog-text" id="niche-delete-text">Se borrarán definitivamente <strong id="niche-delete-name"></strong>, sus entradas, señales y problemas. Sus oportunidades se conservan.</p><p class="field-help" id="niche-delete-impact"></p><p class="form-error" id="niche-delete-error" role="alert" hidden></p></div><div class="dialog-footer"><button type="button" class="button" data-close-dialog="niche-delete-dialog" autofocus>Cancelar</button><button id="niche-delete-submit" type="submit" class="button primary">Borrar nicho</button></div></form></dialog>
+  <dialog id="query-dialog" aria-labelledby="query-title"><form id="query-form" novalidate><div class="dialog-heading"><h2 id="query-title">Añadir al nicho</h2><button type="button" class="icon-button" data-close-dialog="query-dialog" aria-label="Cerrar"><span data-icon="close"></span></button></div><div class="dialog-body"><label class="form-label" for="query-text">Consulta</label><input id="query-text" name="query" required maxlength="120" autocomplete="off" aria-describedby="query-help" autofocus><p class="field-help" id="query-help">De 2 a 120 caracteres.</p><label class="form-label" for="query-niche">Nicho</label><select id="query-niche" name="nicheId"></select><label class="form-label" for="query-field">Dónde se usa</label><select id="query-field" name="field"></select><p class="field-help" id="query-plan" role="status"></p><p class="form-error" id="query-error" role="alert" hidden></p></div><div class="dialog-footer"><button type="button" class="button" data-close-dialog="query-dialog">Cancelar</button><button id="query-submit" type="submit" class="button primary">Añadir consulta</button></div></form></dialog>
+  <dialog id="reservation-dialog" aria-labelledby="reservation-title"><form id="reservation-form" novalidate><div class="dialog-heading"><h2 id="reservation-title">Conciliar reserva</h2><button type="button" class="icon-button" data-close-dialog="reservation-dialog" aria-label="Cerrar"><span data-icon="close"></span></button></div><div class="dialog-body"><p class="dialog-text"><strong id="reservation-summary"></strong></p><p class="dialog-text num" id="reservation-request-id" hidden></p><label class="form-label" for="reservation-decision">Resultado de la revisión</label><select id="reservation-decision" name="decision" aria-describedby="reservation-cost-help"><option value="charge">Registrar importe</option><option value="none">Sin cargo confirmado</option><option id="reservation-release-option" value="release">Liberar sin confirmar el cargo</option></select><label class="form-label" for="reservation-cost" id="reservation-cost-label">Cargo en USD</label><input id="reservation-cost" name="actualUsd" inputmode="decimal" autocomplete="off" aria-describedby="reservation-cost-help"><p class="field-help" id="reservation-cost-help">Introduce el importe verificado en Anthropic.</p><label class="form-label" for="reservation-reason">Motivo</label><textarea id="reservation-reason" name="reason" required minlength="3" maxlength="500" rows="3" aria-describedby="reservation-help" autofocus></textarea><p class="field-help" id="reservation-help">De 3 a 500 caracteres. Se guarda en el registro.</p><p class="form-error" id="reservation-error" role="alert" hidden></p></div><div class="dialog-footer"><button type="button" class="button" data-close-dialog="reservation-dialog">Sigue pendiente</button><button id="reservation-submit" type="submit" class="button primary">Conciliar reserva</button></div></form></dialog>
+  <dialog id="interview-dialog" aria-labelledby="interview-title">
+    <form id="interview-form" novalidate>
+      <div class="dialog-heading">
+        <h2 id="interview-title">¿Merece entrevistas?</h2>
+        <button type="button" class="icon-button" data-close-dialog="interview-dialog" aria-label="Cerrar"><span data-icon="close"></span></button>
+      </div><div class="dialog-body">
+      <p class="dialog-text" id="interview-context"></p>
+      <label class="form-label" for="interview-note">Motivo</label>
+      <textarea id="interview-note" name="note" maxlength="500" rows="3" aria-describedby="interview-help" autofocus></textarea>
+      <p class="field-help" id="interview-help">Qué comprobarías en cinco entrevistas. Opcional si descartas.</p>
+      <fieldset id="interview-evidence" hidden>
+        <legend class="form-label">¿Qué citas describen el mismo paso?</legend>
+        <p id="interview-count" class="field-help" role="status"></p>
+        <div id="interview-choices"></div>
+      </fieldset>
+      <p class="form-error" id="interview-error" role="alert" hidden></p>
+      </div><div class="dialog-footer">
+        <button type="button" class="button" data-close-dialog="interview-dialog">Cancelar</button>
+        <button class="button" type="submit" id="interview-no" value="no">No entrevistar</button>
+        <button class="button primary" type="submit" id="interview-yes" value="yes">Aprobar entrevistas</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/rail-motion.js"></script>
+</body>
+</html>

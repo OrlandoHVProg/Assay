@@ -1,0 +1,134 @@
+/* Marco y etiquetas del barrio 3D con los tokens del panel. La escena de Three.js no se toca.
+   Rótulos, nombres, actividad y pie a 11 px (--t-1, en rem) como mínimo y en cualquier ancho; nombres y lugares al mismo peso, 500. */
+/* Reserve one viewport for fallback, WebGL and their feedback before the renderer arrives. */
+#neighborhood-visual {
+  --neighborhood-height: 560px;
+  height: calc(var(--neighborhood-height) + 2px);
+}
+#neighborhood-visual > :is(.neighborhood-fallback, .neighborhood3d-host) {
+  position: absolute;
+  inset: 0;
+}
+#neighborhood-visual > .neighborhood-fallback {
+  display: grid;
+  align-content: center;
+}
+#neighborhood-visual > .scene-feedback {
+  position: absolute;
+  inset: auto var(--s-3) var(--s-3);
+  width: fit-content;
+  max-width: calc(100% - var(--s-5));
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-1);
+  background: var(--campo);
+  pointer-events: none;
+}
+.neighborhood3d-host {position:relative;background:var(--n-50);border-radius:var(--r-2);overflow:hidden;isolation:isolate;}
+.neighborhood3d-stage {position:relative;width:100%;height:100%;overflow:hidden;touch-action:pan-y;}
+.neighborhood3d-stage canvas {display:block;width:100%;height:100%;outline:none;}
+.neighborhood3d-stage.is-zoomed canvas {cursor:grab;touch-action:none;}
+.neighborhood3d-stage.is-dragging canvas {cursor:grabbing!important;}
+.neighborhood3d-stage canvas:focus-visible {outline:2px solid var(--foco);outline-offset:-4px;}
+.neighborhood3d-labels {position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+/* Etiquetas en left/top 0: neighborhood3d.js las lleva a su sitio solo con transform (translate3d más este mismo anclaje). */
+.neighborhood3d-person {position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 0 4px;border:0;background:transparent;color:var(--tinta);font:inherit;text-align:center;pointer-events:auto;cursor:pointer;transform:translate(-50%,-100%);line-height:1.2;}
+.neighborhood3d-person[hidden],.neighborhood3d-place[hidden] {display:none;}
+.neighborhood3d-person::after {content:"";position:absolute;bottom:0;left:calc(50% - 1px - var(--nudge,0px));height:6px;width:2px;background:var(--resident-color,var(--n-600));}
+.person-thought {position:relative;display:flex;align-items:center;justify-content:center;gap:4px;min-width:28px;min-height:28px;padding:4px;border-radius:var(--r-2);background:var(--blanco);color:var(--tinta);border:1px solid var(--n-400);}
+.person-thought::after {content:"";position:absolute;bottom:-4px;left:calc(50% - 4px);width:8px;height:8px;border-radius:1px;background:var(--blanco);border-right:1px solid var(--n-400);border-bottom:1px solid var(--n-400);transform:rotate(45deg);}
+/* El icono de la actividad, a 16 px y en tinta-2 como todo icono del panel; el color de cada habitante queda en el palito de la etiqueta y en su figura. */
+.person-symbol {position:relative;display:flex;z-index:1;color:var(--tinta-2);}
+.neighborhood3d-person strong {position:relative;z-index:1;padding:1px 4px;border-radius:var(--r-1);background:var(--blanco);font-size:var(--t-1);font-weight:500;white-space:nowrap;}
+.person-rest {display:none;}
+.neighborhood3d-person:hover .person-rest,.neighborhood3d-person:focus-visible .person-rest {display:inline;}
+.neighborhood3d-person small {position:relative;display:none;max-width:156px;color:var(--tinta);font-size:var(--t-1);line-height:1.4;text-align:left;}
+.neighborhood3d-person:hover,.neighborhood3d-person:focus-visible {z-index:2000!important;outline:none;}
+.neighborhood3d-person:hover .person-thought,.neighborhood3d-person:focus-visible .person-thought {outline:2px solid var(--foco);outline-offset:2px;}
+.neighborhood3d-person:hover small,.neighborhood3d-person:focus-visible small {display:block;}
+.neighborhood3d-stage.show-activity .person-thought {flex-direction:column;gap:2px;width:80px;padding:4px;}
+.neighborhood3d-stage.show-activity .neighborhood3d-person small {display:block;font-size:var(--t-1);text-align:center;max-width:68px;overflow-wrap:anywhere;}
+/* Quienes comparten sitio se apilan en una columna de una línea por persona: dibujo de su actividad y nombre. */
+.neighborhood3d-person.is-stacked {flex-direction:row;align-items:center;gap:4px;padding:1px 4px;border:1px solid var(--n-400);border-radius:var(--r-1);background:var(--blanco);white-space:nowrap;}
+.neighborhood3d-person.is-stacked {margin-top:-8px;}
+.neighborhood3d-person.is-stacked::after {display:none;}
+.neighborhood3d-person.is-stacked.is-base::after {display:block;bottom:-8px;height:8px;}
+.neighborhood3d-person.is-stacked .person-thought {display:contents;}
+.neighborhood3d-person.is-stacked .person-thought::after {display:none;}
+.neighborhood3d-person.is-stacked .person-symbol .icon {width:14px;height:14px;}
+.neighborhood3d-person.is-stacked strong {order:1;padding:0;background:transparent;}
+.neighborhood3d-person.is-stacked small {order:2;max-width:none;color:var(--tinta-2);white-space:nowrap;}
+.neighborhood3d-person.is-stacked small::before {content:"· ";}
+.neighborhood3d-person.is-stacked:hover,.neighborhood3d-person.is-stacked:focus-visible {outline:2px solid var(--foco);outline-offset:1px;}
+.neighborhood3d-stage.show-activity .neighborhood3d-person.is-stacked small {max-width:none;font-size:var(--t-1);text-align:left;overflow-wrap:normal;}
+.neighborhood3d-person.is-thinking .person-thought {border-radius:16px;}
+.neighborhood3d-person.is-thinking .person-thought::after {width:5px;height:5px;border-radius:50%;transform:none;bottom:-6px;}
+.neighborhood3d-place {position:absolute;left:0;top:0;padding:1px 4px;color:var(--tinta);background:var(--caolin);border-radius:var(--r-1);font-size:var(--t-1);font-weight:500;white-space:nowrap;transform:translate(-50%,-50%);pointer-events:none;}
+.neighborhood3d-place[data-home] {pointer-events:auto;cursor:pointer;border:0;font-family:inherit;}
+.neighborhood3d-place[data-home]:hover,.neighborhood3d-place[data-home]:focus-visible {z-index:3000;background:var(--blanco);outline:2px solid var(--foco);outline-offset:2px;}
+.neighborhood3d-controls {position:absolute;left:16px;bottom:16px;display:flex;gap:4px;z-index:4000;padding:2px;border:1px solid var(--grafito);border-radius:var(--r-2);background:var(--blanco);}
+.neighborhood3d-control {display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:var(--r-1);background:transparent;color:var(--tinta);font:inherit;cursor:pointer;}
+.neighborhood3d-control:hover {background:var(--n-50);}
+.neighborhood3d-control:focus-visible {outline:2px solid var(--foco);outline-offset:1px;}
+.neighborhood3d-caption {position:absolute;right:16px;bottom:20px;max-width:45%;margin:0;color:var(--tinta);font-size:var(--t-1);line-height:1.5;text-align:right;pointer-events:none;}
+.neighborhood3d-selection {
+ position:absolute;z-index:2001;inset:var(--s-3) auto auto var(--s-3);
+ max-width:calc(100% - var(--s-5));margin:0;padding:var(--s-1) var(--s-2);
+ border:1px solid var(--linea);border-radius:var(--r-1);background:var(--campo);
+ color:var(--tinta);font-size:var(--t-3);overflow-wrap:anywhere;pointer-events:none;
+}
+@media(prefers-reduced-motion:no-preference) {
+ .neighborhood3d-selection:not([hidden]) {
+  transition:opacity 180ms var(--salida),transform 210ms var(--salida);
+  @starting-style {opacity:0;transform:translateY(-4px)}
+ }
+ .neighborhood3d-host:not([hidden]) {
+  transition:opacity 220ms var(--salida);
+  @starting-style {opacity:0}
+ }
+}
+@media(max-width:720px) {#neighborhood-visual{--neighborhood-height:420px}.neighborhood3d-person.is-stacked{gap:4px;padding:1px 4px 1px 2px}.neighborhood3d-person small{max-width:120px}.neighborhood3d-caption{right:12px;bottom:68px;max-width:70%;padding:4px 8px;border-radius:var(--r-1);background:var(--caolin)}.neighborhood3d-controls{left:12px;bottom:12px}.neighborhood3d-control{width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce) {.neighborhood3d-host *{scroll-behavior:auto}}
+
+/* The map and its canvas use the same civil time. Keep labels outside the tint. */
+.neighborhood3d-stage[data-light-phase="night"] .neighborhood3d-caption,
+.neighborhood3d-stage[data-light-phase="dawn"] .neighborhood3d-caption,
+.neighborhood3d-stage[data-light-phase="dusk"] .neighborhood3d-caption {
+ color:var(--caolin);background:var(--grafito);border-radius:var(--r-1);padding:4px 8px;
+}
+.neighborhood3d-stage[data-light-phase="night"] canvas:focus-visible {outline-color:var(--blanco)}
+/* La luz del terreno son tres capas que suben de opacidad, en el orden en que se pintan: la lluvia, un gris n-200 que
+   apaga el color (.12 con lluvia plena, lo que quitaba el saturate de antes); el amanecer y el atardecer, un ocre que
+   lo calienta (.21 en el crepúsculo, lo que daba el sepia); y la noche, azurita, la misma oscuridad que daba el brillo
+   (.48 de noche y .12 más con nubes). Ningún filter recorre el terreno en cada cambio. Una curva, la del panel. */
+.neighborhood-fallback .map-rain {
+ fill:var(--n-200);pointer-events:none;
+ opacity:calc(.12 * var(--neighborhood-rain,0));
+ transition:opacity 480ms var(--salida);
+}
+.neighborhood-fallback .map-dusk {
+ fill:var(--ocre-500);pointer-events:none;
+ opacity:calc(.21 * var(--neighborhood-twilight,0));
+ transition:opacity 480ms var(--salida);
+}
+.neighborhood-fallback .map-night {
+ fill:var(--map-night);pointer-events:none;
+ opacity:calc(.48 * (1 - var(--neighborhood-daylight,1)) + .12 * var(--neighborhood-cloud,0));
+ transition:opacity 480ms var(--salida);
+}
+.neighborhood-fallback .map-place-labels {
+ fill:var(--tinta);stroke:var(--caolin);stroke-width:1.05;stroke-linejoin:round;paint-order:stroke fill;
+}
+[data-light-phase="night"] .neighborhood-fallback .map-place-labels {fill:var(--caolin);stroke:var(--grafito)}
+.neighborhood-fallback .map-window {
+ --window-day:#e0d5bd;
+ fill:color-mix(in srgb,#ffe2a0 calc((1 - var(--neighborhood-daylight,1)) * 100%),var(--window-day));
+}
+.neighborhood-fallback .map-window[fill="#e0ccbe"] {--window-day:#e0ccbe}
+[data-light-phase="night"] .neighborhood-fallback .map-window {filter:drop-shadow(0 0 2px #ffe0a0)}
+.neighborhood-fallback .map-lamp {
+ fill:#fff0b8;opacity:calc(1 - var(--neighborhood-daylight,1));pointer-events:none;
+ filter:drop-shadow(0 0 4px #ffc568);transition:opacity 480ms var(--salida);
+}
+@media(prefers-reduced-motion:reduce) {
+ .neighborhood-fallback .map-rain,.neighborhood-fallback .map-dusk,.neighborhood-fallback .map-night,.neighborhood-fallback .map-lamp {transition:none}
+}

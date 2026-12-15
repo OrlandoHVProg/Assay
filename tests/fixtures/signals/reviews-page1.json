@@ -1,0 +1,182 @@
+{
+  "feed": {
+    "entry": [
+      {
+        "id": {
+          "label": "50001"
+        },
+        "updated": {
+          "label": "2024-03-08T11:37:57-07:00"
+        },
+        "title": {
+          "label": "Faltan opciones"
+        },
+        "im:rating": {
+          "label": "4"
+        },
+        "content": {
+          "label": "Ojalá pudiera enviar el calendario de turnos a una persona externa."
+        },
+        "author": {
+          "name": {
+            "label": "autor-0"
+          }
+        }
+      },
+      {
+        "id": {
+          "label": "50002"
+        },
+        "updated": {
+          "label": "2024-03-08T11:37:57-07:00"
+        },
+        "title": {
+          "label": "Precio"
+        },
+        "im:rating": {
+          "label": "1"
+        },
+        "content": {
+          "label": "Hay que pagar por todo, incluso por compartir el horario de un solo día."
+        },
+        "author": {
+          "name": {
+            "label": "autor-1"
+          }
+        }
+      },
+      {
+        "id": {
+          "label": "50003"
+        },
+        "updated": {
+          "label": "2024-03-08T11:37:57-07:00"
+        },
+        "title": {
+          "label": "Calendario"
+        },
+        "im:rating": {
+          "label": "1"
+        },
+        "content": {
+          "label": "No actualiza con el Calendario después de reiniciar la aplicación."
+        },
+        "author": {
+          "name": {
+            "label": "autor-2"
+          }
+        }
+      },
+      {
+        "id": {
+          "label": "50004"
+        },
+        "updated": {
+          "label": "2024-03-08T11:37:57-07:00"
+        },
+        "title": {
+          "label": "Avisos"
+        },
+        "im:rating": {
+          "label": "2"
+        },
+        "content": {
+          "label": "Falta avisar a los compañeros del cambio de turno por correo."
+        },
+        "author": {
+          "name": {
+            "label": "autor-3"
+          }
+        }
+      },
+      {
+        "id": {
+          "label": "50005"
+        },
+        "updated": {
+          "label": "2024-03-08T11:37:57-07:00"
+        },
+        "title": {
+          "label": "Exportación"
+        },
+        "im:rating": {
+          "label": "3"
+        },
+        "content": {
+          "label": "No puedo exportar la lista completa de turnos en una hoja."
+        },
+        "author": {
+          "name": {
+            "label": "autor-4"
+          }
+        }
+      },
+      {
+        "id": {
+          "label": "50006"
+        },
+        "updated": {
+          "label": "2024-03-08T11:37:57-07:00"
+        },
+        "title": {
+          "label": "Uso"
+        },
+        "im:rating": {
+          "label": "3"
+        },
+        "content": {
+          "label": "Me hace perder de repente todo el contenido al abrirla."
+        },
+        "author": {
+          "name": {
+            "label": "autor-5"
+          }
+        }
+      },
+      {
+        "id": {
+          "label": "50007"
+        },
+        "updated": {
+          "label": "2024-03-08T11:37:57-07:00"
+        },
+        "title": {
+          "label": "Equipo"
+        },
+        "im:rating": {
+          "label": "2"
+        },
+        "content": {
+          "label": "Me gustaría ver los turnos de dos equipos a la vez."
+        },
+        "author": {
+          "name": {
+            "label": "autor-6"
+          }
+        }
+      },
+      {
+        "id": {
+          "label": "50008"
+        },
+        "updated": {
+          "label": "2024-03-08T11:37:57-07:00"
+        },
+        "title": {
+          "label": "Impresión"
+        },
+        "im:rating": {
+          "label": "4"
+        },
+        "content": {
+          "label": "Ojalá pudiera imprimir los turnos de la próxima semana."
+        },
+        "author": {
+          "name": {
+            "label": "autor-7"
+          }
+        }
+      }
+    ]
+  }
+}

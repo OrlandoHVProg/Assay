@@ -1,0 +1,112 @@
+/* Hipótesis independientes dentro de la pestaña Idea. */
+.hypotheses {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--t-4);
+  line-height: 1.5;
+}
+.hypothesis-start,
+.hypothesis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+}
+.hypothesis-start > div { flex: 1 1 17rem; min-width: 0; }
+.hypothesis-start h3,
+.hypothesis-entry > h4,
+.hypothesis-proposal h3 { margin: 0 0 var(--s-1); font-size: var(--t-5); }
+.hypothesis-start p { max-width: 58ch; font-size: var(--t-4); color: var(--tinta-2); }
+.hypotheses :is(.button, .text-button) {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.hypothesis-entry {
+  border-top: 1px solid var(--linea);
+  margin-top: var(--s-4);
+  padding-top: var(--s-4);
+}
+.hypothesis-entry > h4 { max-width: 60ch; }
+.hypothesis-entry > .source-note { margin: 0 0 var(--s-1); }
+.hypotheses .fold > summary,
+#hypothesis-dialog .fold > summary {
+  min-height: 40px;
+  max-width: 100%;
+  font-size: var(--t-4);
+  line-height: 1.4;
+}
+.hypotheses > .fold { margin-top: var(--s-3); }
+.hypothesis-notes { display: grid; gap: var(--s-2); margin: var(--s-1) 0 var(--s-3); }
+.hypothesis-notes dt { font-weight: 600; }
+.hypothesis-notes dd { max-width: 68ch; white-space: pre-line; }
+.hypothesis-actions { margin-top: var(--s-1); gap: var(--s-1) var(--s-4); }
+.hypothesis-actions > :is(.source-note, .action) { flex-basis: 100%; margin-top: 0; }
+.hypothesis-quote {
+  background: var(--quote-bg);
+  padding: var(--s-3) var(--s-4) var(--s-1);
+  border-inline-start: 1px solid var(--accion);
+  margin-top: var(--s-2);
+}
+.hypothesis-quote blockquote {
+  max-width: 62ch;
+  font: 400 1rem/1.5 var(--lectura);
+}
+.hypothesis-quote figcaption {
+  font-size: var(--t-3);
+  color: var(--tinta-2);
+  margin-block: var(--s-1);
+}
+.hypothesis-quote a { display: inline-flex; gap: var(--s-1); align-items: center; min-height: 32px; }
+.hypothesis-quote .icon { width: 14px; height: 14px; }
+
+#hypothesis-dialog {
+  --dialog-size: 49rem;
+  width: min(41rem, calc(100vw - var(--s-6)));
+  border-color: var(--linea);
+  background: var(--campo);
+  overflow-wrap: anywhere;
+}
+#hypothesis-dialog:not(:has(.hypothesis-proposal)) { --dialog-size: 21rem; width: min(30rem, calc(100vw - var(--s-6))); }
+#hypothesis-dialog .dialog-heading .icon-button { min-width: 44px; }
+#hypothesis-dialog .dialog-body > .form-label:first-child { margin-top: 0; }
+#hypothesis-dialog :is(.field-help, .dialog-text, .form-label, .task-quote label) {
+  font-size: var(--t-4);
+  line-height: 1.5;
+}
+#hypothesis-dialog textarea { display: block; min-height: 56px; padding-block: var(--s-2); }
+#hypothesis-dialog select { min-height: 44px; }
+#hypothesis-dialog .task-quote > span {
+  display: block;
+  margin: var(--s-1) 0 var(--s-3) calc(18px + var(--s-2));
+  color: var(--tinta-2);
+  font-size: var(--t-3);
+}
+#hypothesis-dialog .task-quote a { font-size: var(--t-3); }
+.hypothesis-proposal {
+  margin-block: var(--s-4);
+  border-top: 1px solid var(--linea);
+  padding-top: var(--s-4);
+}
+@media (max-width: 520px) {
+  .hypotheses .fold > summary,
+  #hypothesis-dialog .fold > summary,
+  .hypothesis-quote a { min-height: 44px; }
+  #hypothesis-dialog { --dialog-inset: var(--s-3); }
+  #hypothesis-dialog .dialog-footer .button { min-width: 0; padding-inline: var(--s-2); white-space: normal; }
+  #hypothesis-dialog .dialog-footer button[type="submit"] { flex: 1; }
+  .hypothesis-quote { padding-inline: var(--s-3); }
+}
+
+.mesa-pane > .contrast {
+  margin-block-start: var(--s-3);
+  padding-block-start: var(--s-3);
+  border-block-start: 1px solid var(--linea);
+}
+.mesa-pane > .idea-guidance {
+  max-width: 62ch;
+  font-size: var(--t-4);
+  line-height: 1.55;
+}
+.idea-guidance .text-button { min-height: 32px; }
+.contrast .contrast-help { max-width: 68ch; margin-block: 0; }

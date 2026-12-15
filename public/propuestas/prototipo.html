@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Prototipo · Assay</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./prototipo.css">
+  <script defer src="./demo.js"></script>
+  <script defer src="./prototipo.js"></script>
+</head>
+<body>
+  <main>
+    <div class="top">
+      <a id="back" href="./mesa.html">Volver a la ficha</a>
+      <span>Datos de prueba</span>
+    </div>
+    <h1 id="title">Prototipo</h1>
+    <p id="unavailable">Abre una ficha y crea el prototipo para probarlo aquí.</p>
+    <section id="workspace" hidden>
+      <label id="choice-label" for="choice"></label>
+      <select id="choice"></select>
+      <section id="result" aria-live="polite" aria-labelledby="outcome">
+        <h2 id="outcome"></h2>
+        <p id="detail"></p>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

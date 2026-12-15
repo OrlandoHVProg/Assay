@@ -1,0 +1,46 @@
+{
+  "hits": [
+    {
+      "objectID": "80001",
+      "author": "autor-0",
+      "created_at_i": 1794383469,
+      "story_title": "Sample scheduling",
+      "comment_text": "I wish there was a way to export an entire schedule to my team each Friday."
+    },
+    {
+      "objectID": "80002",
+      "author": "autor-1",
+      "created_at_i": 1794383469,
+      "story_title": "Sample scheduling",
+      "comment_text": "&gt; How do you share shifts?<p>I do all the planning in a spreadsheet."
+    },
+    {
+      "objectID": "80003",
+      "author": "autor-2",
+      "created_at_i": 1794383469,
+      "story_title": "Sample scheduling",
+      "comment_text": "I cannot merge a pair of shift calendars in a single view."
+    },
+    {
+      "objectID": "80004",
+      "author": "autor-3",
+      "created_at_i": 1794383469,
+      "story_title": "Sample scheduling",
+      "comment_text": "I wish I had a printable rota for the kitchen staff."
+    },
+    {
+      "objectID": "80005",
+      "author": "autor-4",
+      "created_at_i": 1794383469,
+      "story_title": "Sample scheduling",
+      "comment_text": "I need a tool to communicate a weekend shift change."
+    },
+    {
+      "objectID": "80006",
+      "author": "autor-6",
+      "title": "Show HN: A team&#x27;s rota",
+      "story_text": "I built a schedule.<p>It&#x27;s easier to share.",
+      "created_at_i": 1794383469
+    }
+  ]
+}

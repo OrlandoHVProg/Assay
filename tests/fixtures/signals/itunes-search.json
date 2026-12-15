@@ -1,0 +1,20 @@
+{
+  "resultCount": 3,
+  "results": [
+    {
+      "trackId": 100000,
+      "trackName": "Plan Azul",
+      "kind": "software"
+    },
+    {
+      "trackId": 100001,
+      "trackName": "Turnos Faro",
+      "kind": "software"
+    },
+    {
+      "trackId": 100002,
+      "trackName": "Ronda",
+      "kind": "software"
+    }
+  ]
+}

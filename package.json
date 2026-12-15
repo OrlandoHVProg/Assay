@@ -1,0 +1,27 @@
+{
+  "name": "assay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Assay: busca problemas reales sin resolver en reseñas, foros y páginas, y los convierte en ideas de producto.",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "dev": "node --watch --disable-warning=ExperimentalWarning src/server.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts",
+    "test:browser": "node --disable-warning=ExperimentalWarning scripts/panel-smoke.mjs && node --disable-warning=ExperimentalWarning scripts/signals-smoke.mjs && node --disable-warning=ExperimentalWarning scripts/opportunity-smoke.mjs && node --disable-warning=ExperimentalWarning scripts/secondary-smoke.mjs",
+    "typecheck": "tsc -p .",
+    "background:install": "node scripts/background.mjs install",
+    "background:uninstall": "node scripts/background.mjs uninstall",
+    "background:status": "node scripts/background.mjs status",
+    "backup": "node --disable-warning=ExperimentalWarning scripts/backup.mjs",
+    "report:niches": "node scripts/niche-report.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "playwright": "1.62.1",
+    "typescript": "7.0.2"
+  }
+}

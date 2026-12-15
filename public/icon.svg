@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Assay · La criba</title>
+  <desc id="desc">Una criba de tres mallas que se estrechan, en blanco sobre un cuadrado ciruela liso.</desc>
+  <!-- azurita-800 / blanco. favicon.svg at 32 times its size: radius, strokes and meshes keep the same proportions. -->
+  <rect width="1024" height="1024" rx="128" fill="#4e2241"/>
+  <path fill="none" stroke="#ffffff" stroke-width="128" stroke-linecap="round" d="M192 256H832M320 512H704M448 768H576"/>
+</svg>

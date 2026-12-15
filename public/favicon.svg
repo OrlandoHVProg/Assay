@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-labelledby="title desc">
+  <title id="title">Assay · La criba, pequeña</title>
+  <desc id="desc">Una criba de tres mallas que se estrechan, en blanco sobre un cuadrado ciruela liso.</desc>
+  <!-- azurita-800 / blanco. The sieve of icons.js (brand) redrawn on a 4-unit grid: 4-unit strokes and gaps fall on whole pixels at 16 and 32 px. -->
+  <rect width="32" height="32" rx="4" fill="#4e2241"/>
+  <path fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" d="M6 8H26M10 16H22M14 24H18"/>
+</svg>

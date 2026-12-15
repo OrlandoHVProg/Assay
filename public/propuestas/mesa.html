@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f4f6">
+  <title>Mesa · Assay</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./mesa.css">
+  <script defer src="./demo.js"></script>
+  <script defer src="./mesa.js"></script>
+</head>
+<body>
+  <a class="skip" href="#ficha">Saltar a la ficha</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="identity">
+        <span class="brand">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h18M6.5 11.5h11M10 17.5h4"/></svg>
+          Assay
+        </span>
+        <h1>Mesa</h1>
+      </div>
+      <div class="header-tools">
+        <span class="demo-mark">Datos de prueba</span>
+        <details class="panel-menu" id="panel-menu">
+          <summary>Panel de Assay <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <nav aria-label="Panel de Assay"><ul id="panel-links"></ul></nav>
+        </details>
+        <a class="switch-design" href="./tablero.html">Ver Tablero <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="inbox" aria-label="Bandeja de fichas">
+      <div class="inbox-heading">
+        <h2>Bandeja</h2>
+        <span id="inbox-count"></span>
+      </div>
+      <form class="finder" id="finder" role="search">
+        <label for="find-case" class="visually-hidden">Buscar oportunidades</label>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+        <input id="find-case" type="search" placeholder="Buscar oportunidades" autocomplete="off" enterkeyhint="search" aria-controls="inbox-list">
+      </form>
+      <div class="inbox-controls">
+        <button type="button" class="quick-filter" id="decision-filter" aria-pressed="false" aria-controls="inbox-list">Por decidir <span id="decision-count" aria-hidden="true"></span></button>
+        <button type="button" class="inbox-toggle" id="inbox-toggle" aria-controls="inbox" aria-expanded="false">
+          <span id="inbox-toggle-text">Ver fichas</span>
+          <span class="inbox-toggle-right">
+            <span id="mobile-count" aria-hidden="true"></span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+      </div>
+      <div class="inbox-content" id="inbox">
+        <div class="filters">
+          <label for="stage-filter" class="visually-hidden">Filtrar por etapa</label>
+          <select id="stage-filter">
+            <option value="all">Todas las etapas</option>
+            <option value="decision">Por decidir</option>
+          </select>
+        </div>
+        <ul class="inbox-list" id="inbox-list"></ul>
+        <div class="inbox-empty" id="inbox-empty" hidden>
+          <p>Sin fichas con estos filtros</p>
+          <button type="button" class="text-button" id="clear-filters">Limpiar filtros</button>
+        </div>
+        <button type="button" class="text-button reset" id="reset-demo">Restablecer datos de prueba</button>
+      </div>
+      <p class="visually-hidden" id="search-status" role="status"></p>
+    </aside>
+
+    <main class="case" id="ficha" tabindex="-1" aria-label="Ficha seleccionada">
+      <p class="case-empty">Cargando fichas…</p>
+    </main>
+  </div>
+
+  <dialog id="decision-dialog" aria-labelledby="decision-title" aria-describedby="decision-copy">
+    <form id="decision-form" novalidate>
+      <div class="dialog-heading">
+        <h2 id="decision-title"></h2>
+        <button type="button" id="close-dialog" class="icon-button" aria-label="Cerrar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+      <p id="decision-copy"></p>
+      <div id="note-field" hidden>
+        <label id="note-label" for="decision-note">Motivo</label>
+        <textarea id="decision-note" name="note" rows="3" maxlength="500" aria-describedby="decision-error"></textarea>
+      </div>
+      <p id="decision-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button secondary" id="cancel-decision">Cancelar</button>
+        <button type="submit" class="button primary" id="submit-decision"></button>
+      </div>
+    </form>
+  </dialog>
+  <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+  <noscript><p class="noscript">Activa JavaScript para probar los cambios de etapa.</p></noscript>
+</body>
+</html>
