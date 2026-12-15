@@ -39,7 +39,15 @@ Las credenciales del panel se guardan en `data/settings.json`. Para mantenerlas 
 - **Ollama** usa exclusivamente `http://127.0.0.1:11434/api/chat`. Instala un modelo local capaz de devolver JSON, indica su nombre exacto y arranca Ollama en el mismo equipo que Node. Desactiva las funciones de nube de Ollama si quieres mantener la inferencia local. El contenedor estándar no accede al Ollama del anfitrión. La descarga de señales sigue necesitando red.
 - Con Ollama, el modelo diseña una tarea de un paso. Assay la convierte en un prototipo interactivo sin conexión y con datos ficticios. La comprobación opcional en Chromium compara el estado antes y después del clic. No verifica integraciones externas ni demuestra demanda. Revisa que la tarea represente la propuesta elegida antes de enseñársela a alguien.
 - Con servicios de pago asigna presupuesto por ciclo a investigación, simulación y prototipos. La programación diaria y semanal es opcional. El piloto limita la simulación y bloquea la investigación. Un coste incierto deja una reserva pendiente de conciliación. Contrasta los cargos con el proveedor antes de repetir una operación.
-- Con otro modelo principal, activar Anthropic para la web permite enviarle la consulta y las citas pertinentes. Sin él puedes analizar textos y evaluar hipótesis, pero no abrir una nueva investigación con verificación web nativa.
+- Para delegar la investigación en Anthropic, configura `ASSAY_WEB_PROVIDER=anthropic` y su clave. Anthropic recibe la tarea, la pregunta y las citas seleccionadas ya al estimar el coste. Usa `off` para desactivar la investigación web.
+
+### Buscador independiente
+
+Con OpenAI, Gemini u Ollama configura `ASSAY_WEB_PROVIDER=searxng` y `ASSAY_SEARXNG_URL=http://127.0.0.1:8080` en el entorno local. Indica la URL base de tu instancia de confianza. La dirección local corresponde al equipo o contenedor donde corre Node. Para otro equipo usa HTTPS. Habilita `json` en [search.formats](https://docs.searxng.org/admin/settings/settings_search.html) en SearXNG y reinicia los servicios tras configurarlos. Comprueba en **Configuración** el modelo y buscador seleccionados. Ese estado refleja la configuración y no ejecuta una búsqueda de prueba.
+
+La estimación es local. Al ejecutar, SearXNG recibe el título de la tarea y una variante de la consulta o, en el explorador, la búsqueda del nicho. Sus motores pueden recibir esos términos. El modelo recibe el contexto de investigación, la evidencia elegida y hasta ocho fragmentos. Ollama se ejecuta en tu equipo. El consumo de modelos remotos se registra aparte de los costes de alojar el buscador. No hay cambio automático a Claude. Estas reglas también se aplican a las búsquedas programadas.
+
+La [API de búsqueda](https://docs.searxng.org/dev/search_api.html) aporta los fragmentos. Assay no visita las páginas de resultados. La fuente debe proceder de esta búsqueda. Una cita decisiva debe coincidir con su fragmento y superar los mismos controles de evidencia. Abre el original para verificar el contexto. Si falta la coincidencia, el informe sobre una señal real queda provisional. Si no llegan fragmentos utilizables, Assay se detiene antes de consultar al modelo.
 
 ## Operación local
 

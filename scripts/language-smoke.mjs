@@ -59,6 +59,10 @@ try {
     assert.doesNotMatch(lab,/Lunes|Postura/);
     assert.match(idea,/3 quotes · 1 source reviewed/);
     assert.match(idea,/Guardar · unchanged/);
+    await page.locator('[data-hypothesis-new]:visible').first().click();
+    await page.locator('#hypothesis-dialog').waitFor();
+    assert.match(await page.locator('#hypothesis-dialog').innerText(),/This demo runs without AI/);
+    await page.keyboard.press('Escape');
     await open.click();
     const modal = page.locator('.business-dialog');
     assert.match(await modal.innerText(),/Business viability/);
@@ -74,6 +78,10 @@ try {
     await open.waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'),'es');
     assert.match(await page.locator('main').innerText(),/Viabilidad comercial/);
+    await page.locator('[data-hypothesis-new]:visible').first().click();
+    await page.locator('#hypothesis-dialog').waitFor();
+    assert.match(await page.locator('#hypothesis-dialog').innerText(),/Esta demo funciona sin IA/);
+    await page.keyboard.press('Escape');
     await open.click();
     assert.equal(await modal.locator('[name="pain-reason"]').inputValue(),'Guardar · keep verbatim');
     assert.match(await modal.locator('[data-total="1"]').innerText(),/345,60 USD/);

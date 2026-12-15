@@ -158,3 +158,18 @@ test('la tarea domina sobre términos incidentales de otras propuestas', () => {
   assert.match(boot.solution, /copias/);
   assert.match(renderHypotheses({ ...card, research: { addressable: false } }), /Acotar la tarea/);
 });
+
+test('la privacidad del borrador distingue la demo, el conteo remoto, la web desactivada y los informes con buscador',async()=>{
+  const {researchNotice}=await import('../public/hypotheses.js');
+  assert.match(researchNotice({demo:true}),/sin IA/);
+  assert.match(researchNotice({webProvider:'off'}),/desactivada/);
+  assert.match(researchNotice({webProvider:'anthropic',webReady:true,providerLabel:'OpenAI'}),/Anthropic recibe/);
+  for (const providerLabel of ['OpenAI','Gemini','Ollama']) {
+    const connection={webReady:true,webProvider:'searxng',providerLabel,localModel:providerLabel==='Ollama'};
+    const text=researchNotice(connection);
+    assert.ok(text.includes(providerLabel)&&text.includes('SearXNG')&&text.includes('estimación es local'));
+    assert.doesNotMatch(text,/Anthropic|Claude/);
+    const html=renderHypotheses({...card,hypotheses:[draft]},{connection});
+    assert.ok(html.includes(text));
+  }
+});

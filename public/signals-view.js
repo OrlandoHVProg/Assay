@@ -714,7 +714,7 @@ export function renderNeighborhood(opportunity) {
 // The order of the menus: what is free and needs nothing first, then the paid one, then the one that needs a way in.
 const DEFAULT_SOURCES=Object.freeze(['app_store','hacker_news','stack_exchange','web_scout','reddit']);
 export const RUN_SOURCES=Object.freeze([...DEFAULT_SOURCES,'github_issues','discourse']);
-const SOURCE_HELP={github_issues:trUI('Incidencias abiertas en los repositorios del nicho'),discourse:trUI('Conversaciones públicas de las categorías y etiquetas del nicho'),app_store:trUI('Reseñas que dicen qué les falta a las apps'),hacker_news:trUI('Historias y comentarios recientes'),stack_exchange:trUI('Preguntas de quien busca una herramienta'),web_scout:trUI('Búsqueda web con Claude'),reddit:trUI('Publicaciones del último año')};
+const SOURCE_HELP={github_issues:trUI('Incidencias abiertas en los repositorios del nicho'),discourse:trUI('Conversaciones públicas de las categorías y etiquetas del nicho'),app_store:trUI('Reseñas que dicen qué les falta a las apps'),hacker_news:trUI('Historias y comentarios recientes'),stack_exchange:trUI('Preguntas de quien busca una herramienta'),web_scout:trUI('Búsqueda web con citas'),reddit:trUI('Publicaciones del último año')};
 const SOURCE_SHORT={github_issues:'GitHub',discourse:'Discourse',app_store:'App Store',hacker_news:'Hacker News',stack_exchange:'Stack Exchange',web_scout:'Web',reddit:'Reddit'};
 // The Stack Exchange site a query searches when it names none, and what a site name may hold. The server checks again.
 const STACK_DEFAULT_SITE='softwarerecs',STACK_SITE=/^[a-z0-9](?:[a-z0-9.-]{0,38}[a-z0-9])?$/;
@@ -928,7 +928,7 @@ export function runPlan(data,{sources=DEFAULT_SOURCES,nicheIds=null,autoResearch
  const chosen=repeatDaily?requested:requested.filter(name=>!optionalField[name]||selected.some(niche=>array(niche[optionalField[name]]).length));
  let blockedReason=null;
  if(data.running)blockedReason=jobRunningReason(data);
- else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('Claude no está disponible. Revisa la configuración.');
+ else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('El modelo no está disponible. Revisa la configuración.');
  else if(!data.niches.length)blockedReason=trUI('Crea un nicho antes de buscar señales.');
  else if(!enabled.length)blockedReason=trUI('Activa al menos un nicho.');
  else if(!selected.length)blockedReason=trUI('Elige al menos un nicho.');
@@ -1011,7 +1011,7 @@ export function mergePlan(data) {
  let blockedReason=null;
  if(data.running)blockedReason=jobRunningReason(data);
  else if(outdated)blockedReason=trUI('Reinicia Assay para unir problemas: el proceso en marcha es anterior a este paso.');
- else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('Claude no está disponible. Revisa la configuración.');
+ else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('El modelo no está disponible. Revisa la configuración.');
  else if(!data.mergeCandidates)blockedReason=trUI('Nada que unir: hace falta un nicho con al menos dos problemas abordables.');
  return {count:outdated?null:data.mergeCandidates,blockedReason,outdated,body:{}};
 }
@@ -1039,7 +1039,7 @@ export function reclassifyPlan(data,{scope='pending',includeInactive=false,confi
  if(data.running)blockedReason=jobRunningReason(data);
  else if(data.rulesOutdated)blockedReason=trUI('Reinicia Assay para aplicar las reglas nuevas: el proceso en marcha es anterior a ellas.');
  else if(!plan)blockedReason=trUI('No se ha recibido un plan de clasificación válido. Actualiza Assay antes de continuar.');
- else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('Claude no está disponible. Revisa la configuración.');
+ else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('El modelo no está disponible. Revisa la configuración.');
  else if(!valid||typeof includeInactive!=='boolean'||(!all&&(includeInactive||confirmAll)))blockedReason=trUI('Revisa el alcance elegido.');
  else if(!plan.all&&!plan.inactive)blockedReason=plan.manual?trUI('Nada que reclasificar: todos los problemas los clasificaste tú.'):trUI('Aún no hay problemas que reclasificar.');
  else if(!count)blockedReason=all?trUI('No hay problemas elegibles en los nichos activos.'):scope==='pending'?trUI('No hay clasificaciones pendientes.'):trUI('No hay clasificaciones desactualizadas.');
@@ -1375,7 +1375,7 @@ export function renderWeekly(data,state={}) {
  const busy=state.busy||new Set(),saving=busy.has('signals:weekly'),limits=data.scheduleLimits;
  const now=typeof state.now==='number'&&Number.isFinite(state.now)?state.now:Date.now();
  const reserve=limits?` ${trUI("No arranca si a investigación le quedan menos de")} ${amount(limits.reserveUsd)}.`:'';
- const toggle=`<label class="switch-option"><input type="checkbox" role="switch" id="signal-weekly" data-focus-key="signal-weekly" ${weekly.on?'checked':''} ${disabled(saving)}><span><strong>${trUI("Explorador web cada 7 días")}</strong><small>${trUI("Solo en los nichos marcados, solo con Claude disponible.")}${reserve}</small></span></label>`;
+ const toggle=`<label class="switch-option"><input type="checkbox" role="switch" id="signal-weekly" data-focus-key="signal-weekly" ${weekly.on?'checked':''} ${disabled(saving)}><span><strong>${trUI("Explorador web cada 7 días")}</strong><small>${trUI("Solo en los nichos marcados y con búsqueda web disponible.")}${reserve}</small></span></label>`;
  const ticked=id=>weekly.niches.includes(id);
  const shown=data.niches.filter(niche=>niche.enabled===true||ticked(niche.id));
  const count=data.niches.filter(niche=>niche.enabled===true&&ticked(niche.id)).length;
@@ -1383,7 +1383,7 @@ export function renderWeekly(data,state={}) {
  const choices=renderNicheChoices(shown,option,{scope:'weekly',query:state.nicheSearch?.weekly,empty:data.niches.length?trUI('No hay nichos activos'):trUI('Aún no hay nichos')});
  const fold=`<details class="fold weekly-niches" data-evidence="weekly-niches"><summary data-focus-key="weekly-niches">${trUI("Nichos ·")} ${count?`${count} ${count===1?trUI('marcado'):trUI('marcados')}`:trUI('ninguno marcado')}${icon('chevron')}</summary>${choices}</details>`;
  const next=!weekly.on?'':!count?trUI('Marca al menos un nicho activo.'):weekly.nextAt?`${trUI("Próxima a partir del")} ${esc(when(weekly.nextAt,{time:true,now}))}.`:trUI('La primera arranca en cuanto Assay esté libre.');
- const unavailable=data.sources.web_scout.available?'':trUI('Ahora no se puede usar: hace falta Claude disponible.');
+ const unavailable=data.sources.web_scout.available?'':trUI('La búsqueda web no está disponible.');
  const scope=data.dailyResearch?`${webScope(data,weekly.niches)}${trUI(". Sin investigación posterior.")}`:'';
  return `${toggle}${fold}<p class="cost-note" id="signals-weekly-cost">${sentences(trUI('La búsqueda y el análisis son de pago.'),scope,scheduleThresholdNote(limits),previousPass(data,'weekly'),unavailable,next)}</p>`;
 }
@@ -1399,7 +1399,7 @@ export function renderSchedule(data,state={}) {
  const now=typeof state.now==='number'&&Number.isFinite(state.now)?state.now:Date.now();
  const next=daily&&data.claude.available&&!limits?.blockedReason&&data.nextDailyAt>now?`${trUI("Próxima diaria")} ${esc(when(data.nextDailyAt,{time:true,now}))}.`:'';
  const reserve=limits?` ${trUI("No arranca si a investigación le quedan menos de")} ${amount(limits.reserveUsd)}.`:'';
- const toggle=`<label class="switch-option"><input type="checkbox" role="switch" id="signal-schedule" data-focus-key="signal-schedule" ${daily?'checked':''} ${disabled(saving)}><span><strong>${trUI("Buscar cada 24 horas")}</strong><small>${trUI("Todos los nichos activos, solo con Claude disponible.")}${reserve}</small></span></label>`;
+ const toggle=`<label class="switch-option"><input type="checkbox" role="switch" id="signal-schedule" data-focus-key="signal-schedule" ${daily?'checked':''} ${disabled(saving)}><span><strong>${trUI("Buscar cada 24 horas")}</strong><small>${trUI("Todos los nichos activos, con el modelo disponible.")}${reserve}</small></span></label>`;
  // A process from before the choice existed downloads from every source: there is nothing to tick until Assay restarts.
  if(!chosen)return `${toggle}<p class="cost-note" id="signals-schedule-cost">${sentences(trUI('Usa todas las fuentes y gasta presupuesto de investigación.'),scheduleThresholdNote(limits),trUI('Reinicia Assay para elegir sus fuentes.'),next)}</p>`;
  const option=name=>{
@@ -1828,7 +1828,7 @@ export function nicheSchedule(data,niche,field,now=Date.now()){
  if(source==='web_scout'&&data.weekly?.on&&data.weekly.niches.includes(niche.id))passes.push({name:trUI('semanal'),at:data.weekly.nextAt});
  if(!data.sources?.[source]?.available)return data.sources?.[source]?.reason||trUI('Fuente no disponible. Revisa la conexión.');
  if(!passes.length)return trUI('Sin programar. Disponible para búsquedas manuales.');
- if(!data.claude?.available||data.scheduleLimits?.blockedReason)return `${trUI("Programación detenida.")} `+(data.scheduleLimits?.blockedReason||trUI(data.claude?.reason)||trUI('Claude no está disponible.'));
+ if(!data.claude?.available||data.scheduleLimits?.blockedReason)return `${trUI("Programación detenida.")} `+(data.scheduleLimits?.blockedReason||trUI(data.claude?.reason)||trUI('El modelo no está disponible.'));
  const next=passes.sort((a,b)=>(a.at||0)-(b.at||0))[0];
  return `${trUI("Selección")} ${next.name}${next.at>now?` ${trUI("a partir del")} ${when(next.at,{time:true,now})}`:` ${trUI("en cuanto Assay esté libre")}`}${trUI(". Sujeta a rotación y presupuesto.")}`;
 }

@@ -506,7 +506,7 @@ test('runPlan envía solo fuentes disponibles y nichos activos, y explica por qu
   const blocked = signalsData({ claude: { available: false, reason: pilot }, sources: { app_store: { available: true }, hacker_news: { available: true }, web_scout: { available: false, reason: pilot }, manual: { available: true } } });
   assert.equal(view.runPlan(blocked).blockedReason, pilot);
   assert.deepEqual(view.runPlan(blocked).body.sources, ['app_store', 'hacker_news']);
-  assert.equal(view.runPlan(signalsData({ claude: { available: false } })).blockedReason, 'Claude no está disponible. Revisa la configuración.');
+  assert.equal(view.runPlan(signalsData({ claude: { available: false } })).blockedReason, 'El modelo no está disponible. Revisa la configuración.');
 });
 
 // The clock the strip reads its dates against: the year of the runs in these tests, so their dates carry none.
@@ -850,7 +850,7 @@ test('la búsqueda diaria explica su umbral de gasto y avisa cuando espera por l
   assert.match(limited, /Límite de <span class="num">1,00<\/span> USD por búsqueda/);
   assert.doesNotMatch(limited, /puede superar el umbral/);
   // The reserve belongs beside the switch and the spending threshold in the cost line.
-  assert.match(daily, /<strong>Buscar cada 24 horas<\/strong><small>Todos los nichos activos, solo con Claude disponible\. No arranca si a investigación le quedan menos de <span class="num">5,00<\/span> USD\.<\/small>/);
+  assert.match(daily, /<strong>Buscar cada 24 horas<\/strong><small>Todos los nichos activos, con el modelo disponible\. No arranca si a investigación le quedan menos de <span class="num">5,00<\/span> USD\.<\/small>/);
   assert.match(daily, /<p class="cost-note" id="signals-schedule-cost">[^<]*La última llamada puede superar el umbral de <span class="num">1,00<\/span> USD\./);
   assert.doesNotMatch(daily, /signals-schedule-note/);
   // The limits are shown before turning it on; the waiting notice only while it is on.
@@ -1854,7 +1854,7 @@ test('«Reclasificar» dice lo que cuesta antes de gastar, cuántos problemas re
   const blocked = view.renderReclassify(noClaude, {});
   assert.match(blocked, /<p class="run-note blocked" id="signals-reclassify-note">Falta la clave de API &lt;b&gt;de Claude&lt;\/b&gt;\. <button class="text-button" data-action="settings" data-focus-key="reclassify-settings">Abrir configuración<\/button><\/p>.*data-action="signals-reclassify"[^>]* disabled>/s);
   assertInert(blocked);
-  assert.equal(view.reclassifyPlan(signalsData({ clusters, claude: { available: false } })).blockedReason, 'Claude no está disponible. Revisa la configuración.');
+  assert.equal(view.reclassifyPlan(signalsData({ clusters, claude: { available: false } })).blockedReason, 'El modelo no está disponible. Revisa la configuración.');
   // One job at a time: a search blocks it, and its own run shows as work in progress, not as a refusal.
   assert.equal(view.reclassifyPlan(signalsData({ clusters, running: true })).blockedReason, 'Hay una búsqueda en curso.');
   assert.match(view.renderReclassify(signalsData({ clusters, running: true }), {}), /Hay una búsqueda en curso\..*data-action="signals-reclassify"[^>]* disabled>.*Clasificar pendientes/s);
@@ -2428,7 +2428,7 @@ test('el ajuste «Búsqueda diaria» muestra sus fuentes con casillas, dice qué
   // It is the last row of «Ajustes de búsqueda», under its name; the folded control says when it is on.
   assert.match(menu, /^<label class="switch-option"><input type="checkbox" role="switch" id="signal-schedule" data-focus-key="signal-schedule" checked >/);
   assert.match(view.renderRunPanel(data), /<details class="signal-setting" name="signal-search-options" data-evidence="setting:daily"><summary data-focus-key="setting:daily"><span>Búsqueda diaria<\/span>.*?<\/summary><div class="setting-body"><label class="switch-option">/);
-  assert.match(menu, /<strong>Buscar cada 24 horas<\/strong><small>Todos los nichos activos, solo con Claude disponible\. No arranca si a investigación le quedan menos de <span class="num">5,00<\/span> USD\.<\/small>/);
+  assert.match(menu, /<strong>Buscar cada 24 horas<\/strong><small>Todos los nichos activos, con el modelo disponible\. No arranca si a investigación le quedan menos de <span class="num">5,00<\/span> USD\.<\/small>/);
   // One box per source, named as a group; only the chosen ones are ticked.
   assert.match(menu, /<fieldset class="signals-fieldset" aria-describedby="signals-schedule-cost"><legend>Fuentes<span class="sr-only"> de la búsqueda diaria<\/span><\/legend><div class="check-list across">/);
   assert.deepEqual([...menu.matchAll(/data-schedule-source="([a-z_]+)" data-focus-key="schedule-source:[a-z_]+" (checked)?/g)].map(match => [match[1], Boolean(match[2])]),
@@ -2797,7 +2797,7 @@ test('la pasada semanal es una fila más de «Ajustes de búsqueda»: interrupto
 
   // Off and with nothing ticked: the switch, the folded list with the active niches and the paid line with its cap.
   const off = view.renderWeekly(weekly({}));
-  assert.match(off, /<input type="checkbox" role="switch" id="signal-weekly" data-focus-key="signal-weekly"\s+><span><strong>Explorador web cada 7 días<\/strong><small>Solo en los nichos marcados, solo con Claude disponible\. No arranca si a investigación le quedan menos de <span class="num">5,00<\/span> USD\.<\/small>/);
+  assert.match(off, /<input type="checkbox" role="switch" id="signal-weekly" data-focus-key="signal-weekly"\s+><span><strong>Explorador web cada 7 días<\/strong><small>Solo en los nichos marcados y con búsqueda web disponible\. No arranca si a investigación le quedan menos de <span class="num">5,00<\/span> USD\.<\/small>/);
   assert.match(off, /<details class="fold weekly-niches" data-evidence="weekly-niches"><summary data-focus-key="weekly-niches">Nichos · ninguno marcado<svg[^>]*><path d="m9 5 7 7-7 7"\/><\/svg><\/summary>/);
   assert.match(off, /data-weekly-niche="turnos"/);
   assert.match(off, /data-weekly-niche="autonomos"/);
@@ -2817,7 +2817,7 @@ test('la pasada semanal es una fila más de «Ajustes de búsqueda»: interrupto
   // Saving locks the switch and the boxes; without Claude it says the pass cannot run; without limits no figure is promised.
   const saving = view.renderWeekly(weekly({ schedule: 'weekly', niches: ['turnos'] }), { busy: new Set(['signals:weekly']) });
   assert.equal((saving.match(/ disabled>/g) || []).length, 3);
-  assert.match(view.renderWeekly(weekly({}, { sources: { ...ALL_SOURCES, web_scout: { available: false, reason: 'Falta la clave de API.' } } })), /USD\. Ahora no se puede usar: hace falta Claude disponible\.<\/p>$/);
+  assert.match(view.renderWeekly(weekly({}, { sources: { ...ALL_SOURCES, web_scout: { available: false, reason: 'Falta la clave de API.' } } })), /USD\. La búsqueda web no está disponible\.<\/p>$/);
   assert.match(view.renderWeekly(weekly({}, { scheduleLimits: null })), /id="signals-weekly-cost">La búsqueda y el análisis son de pago<\/p>$/);
 
   // A process from before the pass sends nothing: the row says how to get it.

@@ -31,6 +31,10 @@ Abre [el caso de los turnos](http://127.0.0.1:4318/?lang=es#opportunities/case/d
 3. En **Viabilidad comercial → Revisar evaluación**, baja de 40 a 4 clientes en el escenario central. El resultado pasa de **345,60 USD** a **−37,44 USD** al mes.
 4. Pulsa **English** en la cabecera para cambiar el idioma de la interfaz. Para probar también el caso ficticio en inglés, detén la demo y ejecuta `npm run demo -- --en`.
 
+### Demo freelance
+
+Ejecuta `npm run demo -- --extras`. Abre **Señales**, lee las tres citas ficticias y abre la oportunidad. En **Idea**, despliega la hipótesis y pulsa **Revisar evaluación** en esa tarea. En el escenario central cambia los clientes de pago de 2 a 20. A 10 USD al mes el resultado estimado pasa de −14,60 a 160 USD tras los gastos indicados, antes de impuestos y de tu sueldo. Es una proyección.
+
 <details>
   <summary>Ver la ficha en escritorio y móvil</summary>
   <p><img src="docs/media/opportunity-es.webp" alt="Tarea, hipótesis y evaluación del negocio en la ficha de oportunidad" width="100%"></p>
@@ -89,7 +93,7 @@ Abre [Assay en tu equipo](http://127.0.0.1:4317/). Para elegir proveedor, copia 
 
 Con Ollama, el modelo diseña una tarea de un paso. Assay la convierte en un prototipo interactivo sin conexión y con datos ficticios.
 
-Con un proveedor principal distinto de Anthropic, la investigación web con citas requiere activar `ASSAY_WEB_PROVIDER=anthropic` y aportar su clave. Estas consultas se envían a Anthropic y se cobran aparte. Usa `off` para desactivar la búsqueda web del modelo. Los modelos remotos reciben contenido de la tarea. Descargar fuentes también requiere conexión.
+Con OpenAI, Gemini u Ollama, activa `ASSAY_WEB_PROVIDER=searxng` para investigar con fragmentos del buscador y el modelo elegido. Indica tu instancia con JSON habilitado en `ASSAY_SEARXNG_URL`. También puedes delegar la investigación en Claude con `anthropic`, su propia clave y sus cargos. Con un proveedor principal distinto de Anthropic la búsqueda queda desactivada por defecto. Usa `off` para desactivarla con cualquiera. [Configuración y datos compartidos](docs/guia.md#buscador-independiente).
 
 ## Guías
 

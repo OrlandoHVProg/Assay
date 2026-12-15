@@ -39,7 +39,15 @@ Panel credentials live in `data/settings.json`. Environment variables let you ke
 - **Ollama** uses `http://127.0.0.1:11434/api/chat`. Install a model that supports JSON output and set `ASSAY_OLLAMA_MODEL` to its exact name. Run Ollama on the Node host. Disable Ollama cloud features to keep inference local. The standard Docker container cannot use the host’s loopback. Fetching signals still needs a connection.
 - With Ollama, the model designs a one-step task. Assay renders an offline, interactive prototype using fictional data. The optional Chromium check compares the state before and after the click. It cannot verify an external integration or prove demand. Check that the scenario reflects the selected proposal before showing it to someone.
 - For paid APIs, allocate a cycle budget for research, simulation and prototypes. Daily and weekly searches are optional. Pilot mode limits simulation and blocks research. Uncertain charges keep a reservation pending reconciliation. Check the actual charge before retrying.
-- With another primary provider, enabling Anthropic web research sends the query and relevant quotes to Anthropic. Without it, you can analyze text and evaluate hypotheses but cannot start new research with native web verification.
+- To send research to Anthropic explicitly, set `ASSAY_WEB_PROVIDER=anthropic` and supply its API key. Anthropic receives the task, question and selected evidence even when estimating the cost. Use `off` to disable web research.
+
+### Independent search
+
+With OpenAI, Gemini or Ollama, set `ASSAY_WEB_PROVIDER=searxng` and `ASSAY_SEARXNG_URL=http://127.0.0.1:8080` in your local environment. Use the actual base URL of your trusted instance. Loopback refers to the Node process’s host. For a separate host use HTTPS. Enable `json` in [search.formats](https://docs.searxng.org/admin/settings/settings_search.html) in SearXNG and restart the services after configuring them. Check **Settings** for the selected model and search provider. The status shows configuration, not a network probe.
+
+The estimate is local. On execution SearXNG receives the task title and an alternative search, or the configured scout query. Its engines may receive those terms. The model receives the research context, selected evidence and up to eight search excerpts. Ollama runs locally. Remote model charges are recorded separately from any search hosting fees. No fallback to Claude occurs. This applies to scheduled work as well.
+
+The [search API](https://docs.searxng.org/dev/search_api.html) supplies the excerpts. Assay does not visit the result pages. A source must come from this search. A decisive quote must match its excerpt and pass the same evidence checks. Open the original page to verify context. A missing match leaves a real-signal report provisional. If no usable results arrive, Assay stops before calling the model.
 
 ## Local operation
 

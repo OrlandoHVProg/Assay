@@ -134,3 +134,28 @@ test('Ollama receives bounded local schemas and the job language without mutatin
   assert.equal(lab.format.properties.week.maxItems,10);
   assert.equal(JSON.stringify([IDEA_SCHEMA,LAB_SCHEMA]),before);
 });
+
+test('SearXNG exige activación expresa y conserva solo la cita original seleccionada en el explorador',async()=>{
+  for (const value of ['http://search.example.org','https://user@example.com','https://example.com/?key=example']) {
+    assert.throws(()=>providerConfig({ASSAY_PROVIDER:'ollama',ASSAY_OLLAMA_MODEL:'local',ASSAY_WEB_PROVIDER:'searxng',ASSAY_SEARXNG_URL:value}));
+  }
+  const config=providerConfig({ASSAY_PROVIDER:'ollama',ASSAY_OLLAMA_MODEL:'local',ASSAY_WEB_PROVIDER:'searxng',ASSAY_SEARXNG_URL:'https://example.test/search/'});
+  const url='https://forum.example.test/question';
+  const content='No puedo calcular los extras con mi herramienta actual.';
+  let phase='ok',calls=0;
+  const client=providerClient(config!,{},async(target,options)=>{
+    if (target==='https://example.test/search') {
+      if(phase==='empty')return Response.json({results:[]});
+      if(phase==='error')return new Response('private details',{status:403});
+      return Response.json({results:[{url,content},{url,content:'otro fragmento de la misma página'},{url:'https://else.example.test',content}]});
+    }
+    calls++;
+    assert.equal(target,'http://127.0.0.1:11434/api/chat');
+    return Response.json({done:true,message:{content:JSON.stringify({urls:[url,'https://fabricated.example.test'],summary:'Nota inventada'})}});
+  },new AbortController().signal,{});
+  const input={...request,webSearch:true,messages:[{role:'user',content:JSON.stringify({niche:{name:'Diseño'},query:'extras'})}]};
+  const result=await client.complete(input);
+  assert.deepEqual(result.citations.map(c=>[c.url,c.citedText]),[[url,content]]);
+  for(phase of ['empty','error'])await assert.rejects(client.complete(input),e=>/SearXNG/.test(e.message)&&!e.message.includes('private details'));
+  assert.equal(calls,1);
+});

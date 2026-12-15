@@ -126,7 +126,8 @@ export function citationCounts(data) {
     [data.supported, trUI('cita decisiva'), trUI('citas decisivas')]].filter(([value]) => Number.isSafeInteger(value)) : [];
   const searches = data?.search ? [[data.search.requests, trUI('búsqueda'), trUI('búsquedas')], [data.search.hits, trUI('resultado bruto'), trUI('resultados brutos')],
     [data.search.repeated, trUI('consulta repetida'), trUI('consultas repetidas')], [data.search.failed, trUI('fallida'), trUI('fallidas')]] : [];
-  return `${numbers.length ? `<p class="source-note">${numbers.map(args => plural(...args)).join(' · ')}</p>` : ''}
+  return `${data?.search?.engine === 'searxng' ? '<p class="source-note">'+trUI('SearXNG · Fragmentos del buscador. Abre las fuentes para comprobar el contexto.')+'</p>' : ''}
+    ${numbers.length ? `<p class="source-note">${numbers.map(args => plural(...args)).join(' · ')}</p>` : ''}
     ${searches.length ? `<p class="source-note">${searches.map(args => plural(...args)).join(' · ')}</p>` : ''}`;
 }
 
@@ -151,7 +152,23 @@ function reports(h) {
   }).join('');
 }
 
-function hypothesisRow(h, quotes, { busy, canResearch, reason, confirmId, confirmHTML }) {
+// Shown before the estimate, which may itself require remote token counting.
+export function researchNotice(connection = {}, task = true) {
+  if (connection.demo) return trUI('Esta demo funciona sin IA y se borra al cerrarla.');
+  if (!connection.webReady) return connection.webProvider === 'off'
+    ? trUI('La investigación web está desactivada.')
+    : trUI('Revisa el proveedor de investigación y sus credenciales en Configuración.');
+  if (connection.webProvider === 'searxng') {
+    const recipient = connection.localModel ? trUI('Ollama en este equipo') : connection.providerLabel;
+    return trUI('La estimación es local. Al confirmar, SearXNG busca el título de la tarea y puede enviarlo a otros buscadores.') + ' ' +
+      (task ? trUI('El modelo recibe la tarea, la pregunta, las citas elegidas y los resultados.')
+        : trUI('El modelo recibe el contexto de la ficha y los resultados.')) + ' · ' + recipient;
+  }
+  return task ? trUI('Al estimar el coste, Anthropic recibe la tarea, la pregunta y las citas elegidas. Las demás notas se quedan aquí.')
+    : trUI('Anthropic recibe el contexto de la ficha para estimar el coste y, si confirmas, realiza la investigación.');
+}
+
+function hypothesisRow(h, quotes, { busy, canResearch, reason, confirmId, confirmHTML, connection }) {
   const ids = idsOf(h);
   const selected = ids.map(id => quotes.find(item => item.id === id)).filter(Boolean);
   const stale = h.stale || selected.length !== ids.length;
@@ -177,7 +194,7 @@ function hypothesisRow(h, quotes, { busy, canResearch, reason, confirmId, confir
   const action = h.archived ? button('restore', trUI('Restaurar'), 'button small') : prompt || `
     ${activation ? button('activate', trUI('Usar este informe'), 'button small', false, true) : ''}
     ${button('research', h.report ? trUI('Repetir investigación') : trUI('Investigar esta tarea'), h.report ? 'text-button' : 'button small', blocked)}
-    ${!blocked && !h.report ? `<p class="source-note">${trUI("Claude estima la reserva con la tarea, la pregunta y las citas. Confirmas el gasto después.")}</p>` : ''}
+    ${!blocked && !h.report ? `<p class="source-note">${esc(researchNotice(connection))}</p>` : ''}
     ${blocked && (h.reason || reason) ? `<p class="source-note">${esc(text(trUI(h.reason) || reason))}</p>` : ''}`;
   return `<article class="hypothesis-entry" data-hypothesis-id="${esc(h.id)}">
     <h4>${esc(text(h.task, 160))}</h4>
@@ -200,14 +217,14 @@ function showPrimary(card) {
     && !waiting && !(round.completed >= 5 && round.decision !== 'continue');
 }
 
-export function renderHypotheses(card, { locked: busy = false, confirmId = '', confirmHTML = '', canResearch = true, reason = '' } = {}) {
+export function renderHypotheses(card, { locked: busy = false, confirmId = '', confirmHTML = '', canResearch = true, reason = '', connection } = {}) {
   if (!editable(card)) return '';
   const quotes = evidence(card);
   const items = rows(card.hypotheses).filter(item => text(item.id));
   const open = items.filter(item => !item.archived);
   const archived = items.filter(item => item.archived);
   const id = esc(card.id), version = esc(card.caseVersion);
-  const options = { busy: busy || !version, canResearch, reason, confirmId, confirmHTML };
+  const options = { busy: busy || !version, canResearch, reason, confirmId, confirmHTML, connection };
   const list = entries => entries.map(h => hypothesisRow(h, quotes, options)).join('');
   return `<section class="hypotheses" data-hypothesis-card="${id}" data-case-version="${version}" aria-label="${trUI("Hipótesis por tarea")}">
     <div class="hypothesis-start">
@@ -225,7 +242,7 @@ export function renderHypotheses(card, { locked: busy = false, confirmId = '', c
   </section>`;
 }
 
-function editor(quotes, seed, selected) {
+function editor(quotes, seed, selected, connection) {
   const options = quotes.map((q, index) =>
     `<option value="${esc(q.id)}"${q.id === seed ? ' selected' : ''}>${index + 1} · ${esc(excerpt(q.problem || q.quote, 120))}</option>`).join('');
   const extra = quotes.map(q => `<div class="task-quote"${q.id === seed ? ' hidden' : ''}>
@@ -258,7 +275,7 @@ function editor(quotes, seed, selected) {
       <label class="form-label" for="hypothesis-test">${trUI("¿Qué prueba la descartaría?")} <span>${trUI("(opcional)")}</span></label>
       <textarea name="test" id="hypothesis-test" rows="4" maxlength="500"></textarea>
     </div>
-    <p class="dialog-text">${trUI("Guardar es gratis y local. Al pedir una estimación, Claude recibe la tarea, la pregunta y las citas elegidas. Las demás anotaciones se quedan aquí.")}</p>`;
+    <p class="dialog-text">${trUI("Guardar es gratis y local.")} ${esc(researchNotice(connection))}</p>`;
 }
 
 function bindEditor(form, quotes, initial) {
@@ -314,7 +331,7 @@ function activationWarning(h) {
     <p class="dialog-text">${trUI("Cambiar de informe es gratis. Generar la idea tiene coste y se solicita por separado.")}</p>`;
 }
 
-function openEditor({ doc, save, trigger, card, action, h, caseVersion, drafts }) {
+function openEditor({ doc, save, trigger, card, action, h, caseVersion, drafts, connection }) {
   const editing = action === 'edit', activating = action === 'activate';
   const key = JSON.stringify([card.id, action, h?.id]);
   const draft = drafts.get(key);
@@ -333,7 +350,7 @@ function openEditor({ doc, save, trigger, card, action, h, caseVersion, drafts }
       <button type="button" class="icon-button" data-close aria-label="${activating ? trUI('Cerrar') : trUI('Cerrar y conservar el borrador en esta página')}">${icon('close')}</button>
     </div>
     <div class="dialog-body">
-      ${activating ? activationWarning(h) : editor(quotes, seed, selected)}
+      ${activating ? activationWarning(h) : editor(quotes, seed, selected, connection)}
       <p class="form-error" tabindex="-1" role="alert" hidden></p>
     </div>
     <div class="dialog-footer">
@@ -401,7 +418,7 @@ function openEditor({ doc, save, trigger, card, action, h, caseVersion, drafts }
 const actions = ['new', 'edit', 'copy', 'research', 'activate', 'archive', 'restore'];
 const selector = actions.map(action => `[data-hypothesis-${action}]`).join(',');
 
-export function installHypotheses({ doc = globalThis.document, getCard, save, research, notify }) {
+export function installHypotheses({ doc = globalThis.document, getCard, save, research, notify, getConnection = () => ({}) }) {
   const drafts = new Map();
   doc?.addEventListener('click', async event => {
     const trigger = event.target.closest?.(selector);
@@ -426,7 +443,7 @@ export function installHypotheses({ doc = globalThis.document, getCard, save, re
       }
       if (action === 'activate' ? !h.canActivate || h.active || !h.report || h.stale
         : !evidence(card).length || (action === 'edit' && h.report)) return;
-      openEditor({ doc, save, trigger, card, action, h: action === 'new' ? null : h, caseVersion, drafts });
+      openEditor({ doc, save, trigger, card, action, h: action === 'new' ? null : h, caseVersion, drafts, connection:getConnection() });
     } catch (error) {
       trigger.disabled = false;
       notify(error?.message || trUI('No se pudo completar la acción.'), true);

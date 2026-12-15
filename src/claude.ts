@@ -373,7 +373,7 @@ export interface Citation { url: string; title: string; citedText: string; publi
 /** Counts across a full web-search turn, including pause_turn continuations. Never store raw response blocks. */
 export interface CitationDiagnostics {
   /** Tool activity across the turn. Queries and error payloads never leave the client. */
-  search?: { requests: number; repeated: number; failed: number; hits: number };
+  search?: { engine?: 'searxng'; requests: number; repeated: number; failed: number; hits: number };
   results: number;
   annotations: number;
   admitted: number;

@@ -31,6 +31,10 @@ Open the [shift swap example](http://127.0.0.1:4318/?lang=en#opportunities/case/
 3. In **Business viability → Review assessment**, change the base case from 40 customers to 4. Monthly income after the listed costs drops from **345.60 USD** to **−37.44 USD**.
 4. Choose **Español** in the header to change the interface language. To start with Spanish sample data, stop the demo and run `npm run demo`.
 
+### Freelance demo
+
+Run `npm run demo -- --extras --en`. Open **Signals**, read the three fictional accounts and open the opportunity. In **Idea**, expand the hypothesis and click **Review assessment** for that task. In the central monthly scenario, change paying customers from 2 to 20. At $10 per month the estimate goes from −$14.60 to $160 after the listed costs, before taxes and your salary. This is a projection.
+
 <details>
   <summary>See the opportunity on desktop and mobile</summary>
   <p><img src="docs/media/opportunity-en.webp" alt="Task hypotheses and business assessment in the opportunity view" width="100%"></p>
@@ -91,7 +95,7 @@ Open [Assay on your machine](http://127.0.0.1:4317/?lang=en). The minimal Docker
 
 With Ollama, the model designs a one-step task. Assay renders an offline, interactive prototype using fictional data.
 
-With a different primary provider, research with native web citations requires an explicit `ASSAY_WEB_PROVIDER=anthropic` and an Anthropic key. Those requests go to Anthropic and incur separate charges. Set the web provider to `off` to disable model web search. Remote models receive task content. Downloading source material still needs a network connection.
+With OpenAI, Gemini or Ollama, set `ASSAY_WEB_PROVIDER=searxng` to research with search excerpts and the selected model. Set `ASSAY_SEARXNG_URL` to your own JSON-enabled instance. Alternatively, `anthropic` delegates research to Claude with its own API key and charges. With a non-Anthropic primary provider, leaving it blank keeps web research off. Use `off` to disable it for any provider. [Setup and data sharing](docs/english.md#independent-search).
 
 ## Guides
 

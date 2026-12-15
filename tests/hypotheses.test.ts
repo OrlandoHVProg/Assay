@@ -186,7 +186,7 @@ const idea = { ...compareRoutes, oneLiner: 'Cambio de turnos desde el móvil', t
   mvpScope: ['Pedir turno'], outOfScope: ['Nóminas'], whoPays: 'El local', pricingHypothesis: 'Pago mensual por comprobar',
   cheapestTest: 'Usar una hoja', interviewQuestions: ['¿Cómo cambiaste de turno?'], riskiestAssumptions: ['Adopción por el equipo'] };
 
-async function setup(t: TestContext) {
+async function setup(t: TestContext, overrides = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'assay-hypotheses-'));
   const estimates: any[] = [], requests: any[] = [];
   const client = {
@@ -200,7 +200,7 @@ async function setup(t: TestContext) {
     },
   };
   const app = await createApplication({ dataDir, tickEnabled: false, openCli: { path: null }, clientFactory: () => client,
-    fetchImpl: async () => { throw new Error('No se permiten solicitudes externas.'); } });
+    fetchImpl: async () => { throw new Error('No se permiten solicitudes externas.'); }, ...overrides });
   t.after(async () => { await app.close(); await rm(dataDir, { recursive: true, force: true }); });
   await app.engine.mutate(world => world.opportunities.push(fixture()));
   async function send(path: string, body?: object) {
@@ -343,3 +343,56 @@ test('HTTP aísla los fallos de la investigación de una tarea y conserva su úl
   assert.equal(recovered.hypotheses[0].history[0].reportRevision, 'focused');
   assert.deepEqual(recovered.research, before.research);
 });
+
+for (const name of ['ollama','openai','gemini']) {
+  test('HTTP · investigación mediante SearXNG y '+name+' sin llamar a Anthropic', async t => {
+    const calls: string[] = [];
+    let fake = false;
+    const {app,read,post,send,estimate,complete} = await setup(t, {
+      clientFactory: undefined, emptyBudget:true,
+      providerEnv:{ ASSAY_PROVIDER:name, ASSAY_WEB_PROVIDER:'searxng', ASSAY_OLLAMA_MODEL:'fixture',
+        OPENAI_API_KEY:'synthetic-open', GEMINI_API_KEY:'synthetic-google' },
+      fetchImpl:async (target:string, init:RequestInit)=>{
+        calls.push(target);
+        assert.equal(init.redirect,'error');
+        const body=String(init.body);
+        if (target==='http://127.0.0.1:8080/search') {
+          const form = new URLSearchParams(body);
+          assert.equal(form.get('format'),'json');
+          assert.ok(form.get('q')?.startsWith(task));
+          assert.doesNotMatch(form.toString()+JSON.stringify(init.headers),/domingo|privad|synthetic-|opinions/);
+          return Response.json({results:[{url,title:'Turnos',content:fake?'En nuestra plataforma publicamos novedades sobre horarios.':quote},
+            {url:'https://trustmrr.com/foo',content:quote},{url:'http://127.0.0.1/',content:quote}]});
+        }
+        assert.equal(new URL(target).hostname, name==='ollama'?'127.0.0.1':name==='gemini'?'generativelanguage.googleapis.com':'api.openai.com');
+        assert.match(body,/domingo/);
+        assert.match(body,/webResults/);
+        assert.doesNotMatch(body,/trustmrr|Herramienta privada|Borrador privado|Ensayo privado|Límite privado|nóminas/);
+        const text=JSON.stringify(report);
+        return Response.json(name==='ollama'?{done:true,message:{content:text}}:name==='openai'?
+          {usage:{prompt_tokens:130,completion_tokens:10},choices:[{finish_reason:'stop',message:{content:text}}]}:
+          {usageMetadata:{promptTokenCount:130,totalTokenCount:140},candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]});
+      },
+    });
+    if(name!=='ollama')assert.equal((await send('/api/settings',{monthlyLimitUsd:9,allocations:{life:0,research:9,margin:0},billingDay:1,pilotEnabled:false})).status,200);
+    assert.equal(app.snapshot().connection.webProvider,'searxng');
+    assert.equal(app.snapshot().connection.webReady,true);
+    assert.equal((await post('hypotheses',{...draft,caseVersion:(await read()).caseVersion})).status,200);
+    const id=(await read()).hypotheses[0].id;
+    const estimation=await estimate(id);
+    assert.equal(estimation.status,200,estimation.data.error);
+    assert.equal(estimation.data.maxUsd===0,name==='ollama');
+    assert.deepEqual(calls,[]);
+    const updated=await complete('research',estimation.data);
+    assert.equal(calls.length,3);
+    const saved=updated.hypotheses[0].report;
+    assert.equal(saved.decisiveEvidence?.quote,quote);
+    assert.equal(saved.assessment,'supported');
+    assert.equal(saved.citationDiagnostics.search.engine,'searxng');
+    assert.equal(saved.sources.length,1);
+    fake=true;
+    const repeated=await complete('research',(await estimate(id)).data);
+    assert.equal(repeated.hypotheses[0].report.assessment,'provisional');
+    assert.equal(repeated.hypotheses[0].report.decisiveEvidence,undefined);
+  });
+}

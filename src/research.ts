@@ -133,7 +133,7 @@ export function parseModelJson(text: string): Record<string, any> {
       if (result && typeof result === 'object' && !Array.isArray(result)) return result;
     } catch { /* Try the next, more tolerant reading. */ }
   }
-  throw new Error('Claude no devolvió un resultado estructurado válido. El consumo realizado permanece contabilizado.');
+  throw new Error('El modelo no devolvió un resultado estructurado válido. El consumo realizado permanece contabilizado.');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

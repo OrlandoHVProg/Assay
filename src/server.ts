@@ -222,16 +222,19 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     }
   });
   const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
-  const external = providerConfig(options.providerEnv ?? (import.meta.main ? env : {}));
+  const providerEnv = options.providerEnv ?? (import.meta.main ? env : {});
+  const external = providerConfig(providerEnv);
   const localModel = external?.provider === 'ollama' && !external.web;
-  const webDisabled = Boolean(external && !external.web || env.ASSAY_WEB_PROVIDER === 'off');
+  const webProvider = options.demo ? 'off' : external?.search ? 'searxng'
+    : (external ? external.web : (providerEnv.ASSAY_WEB_PROVIDER ?? env.ASSAY_WEB_PROVIDER)?.trim() !== 'off') ? 'anthropic' : 'off';
+  const webDisabled = webProvider === 'off';
   const apiKey = () => options.demo ? null : settings.apiKey || env.ANTHROPIC_API_KEY || null;
   const configured = () => external ? Boolean(external.credential || external.provider === 'ollama') : Boolean(apiKey());
-  const webReady = () => !options.demo && Boolean(apiKey()) && (external ? external.web : env.ASSAY_WEB_PROVIDER !== 'off');
+  const webReady = () => webProvider === 'searxng' ? configured() : webProvider === 'anthropic' && Boolean(apiKey());
   const captureModel = () => external?.model || settings.lifeModel;
   const providerState = () => ({
     provider: external?.provider || 'anthropic', providerLabel: external?.label || 'Claude',
-    webReady: webReady(), localModel, demo: Boolean(options.demo),
+    webReady: webReady(), webProvider, webModel: webDisabled ? null : external?.search ? external.model : settings.researchModel, localModel, demo: Boolean(options.demo),
     model: captureModel(), lifeModel: captureModel(), researchModel: external?.model || settings.researchModel,
     coverageModel: external?.model || DEFAULT_COVERAGE_MODEL,
   });
@@ -255,11 +258,11 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   // Aborted when the server closes: the order OpenCLI is running is cut and no other is sent.
   const shutdown = new AbortController();
   const clientOptions = { getApiKey: apiKey, ledger, lifeModel: settings.lifeModel, researchModel: settings.researchModel, shutdownSignal: shutdown.signal };
-  const native = new ClaudeClient({ ...clientOptions, getApiKey: () => webReady() || !external ? apiKey() : null });
+  const native = new ClaudeClient({ ...clientOptions, getApiKey: () => !external || external.web ? apiKey() : null });
   const primary = external ? providerClient(external, ledger, fetchImpl, shutdown.signal, native) : native;
   const guard = (input: Parameters<ClaudeClient['complete']>[0]) => {
     if (options.demo) throw new Error('La demo funciona sin IA.');
-    if (input.webSearch && !webReady()) throw new Error('La búsqueda con citas requiere Anthropic. Revisa ASSAY_WEB_PROVIDER y ANTHROPIC_API_KEY.');
+    if (input.webSearch && !webReady()) throw new Error('Revisa el proveedor de investigación y sus credenciales en Configuración.');
     return language.current() === 'en' ? { ...input, responseLanguage:'en' as const, system: systemForLanguage(input.system, 'en') } : input;
   };
   const client = options.clientFactory ? options.clientFactory(clientOptions) : {
@@ -570,13 +573,14 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   }
 
   function taskQuoteKey(version: string, taskId: string, usd: number) {
-    return createHash('sha256').update(JSON.stringify([version, taskId, usd, settings.researchModel, settingsRevision, language.current()])).digest('hex');
+    return createHash('sha256').update(JSON.stringify([version, taskId, usd, webProvider, external?.model, external?.search, settings.researchModel, settingsRevision, language.current()])).digest('hex');
   }
 
   async function startOpportunityJob(id: string, action: OpportunityAction, automatic = false,
     accounting: { groupId?: string; researchFloorPercent?: number; firstRequestMaxUsd?: number } = {}, expectedVersion?: unknown, shareTestCounts = false,
     task?: { id: string; quoteKey: string }) {
     requirePaidWork(action);
+    if (action === 'research' && !webReady()) throw new Error('Revisa el proveedor de investigación y sus credenciales en Configuración.');
     if (closed) throw new Error('El servidor se está cerrando.');
     if (jobs.has(id)) throw new Error('Esta oportunidad ya tiene un encargo en curso.');
     let finish!: () => void;
@@ -592,7 +596,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
         const opportunity = world.opportunities.find(item => item.id === id);
         if (!opportunity) throw new Error('Oportunidad no encontrada.');
         requireCurrentCase(opportunity, expectedVersion);
-        if (task && (automatic || action !== 'research' || !accounting.firstRequestMaxUsd ||
+        if (task && (automatic || action !== 'research' || accounting.firstRequestMaxUsd === undefined ||
           taskQuoteKey(caseVersion(opportunity), task.id, accounting.firstRequestMaxUsd) !== task.quoteKey)) {
           throw new Error('Vuelve a calcular la reserva para esta hipótesis y confirma el importe.');
         }
@@ -904,7 +908,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       running: jobs.has(SIGNALS_JOB), runningKind: jobs.has(SIGNALS_JOB) ? signalsJobKind : null,
       jobProgress, reclassificationProgress,
       // Credentials and OpenCLI availability can change while Assay is open.
-      sources: { app_store: free, hacker_news: free, web_scout: !webReady() && !reason ? {available:false,reason:'La búsqueda web necesita Anthropic.'} : paid, reddit: redditAvailability(), stack_exchange: free,
+      sources: { app_store: free, hacker_news: free, web_scout: !webReady() && !reason ? {available:false,reason:'Revisa el proveedor de investigación y sus credenciales en Configuración.'} : paid, reddit: redditAvailability(), stack_exchange: free,
         github_issues: free, discourse: free, manual: free },
       discourseHosts: DISCOURSE_HOSTS,
       thresholds: { minIndependentSignals: MIN_INDEPENDENT_SIGNALS }, scheduleSources: scheduleSources(),
@@ -1166,7 +1170,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       if (blocked) throw new Error(blocked);
     }
     if (webDisabled && (request.autoResearch || request.sources?.includes('web_scout')))
-      throw new Error('La búsqueda con citas requiere habilitar Anthropic.');
+      throw new Error('Revisa el proveedor de investigación y sus credenciales en Configuración.');
     if (policy.paused && request.autoResearch > 0) throw new Error('La investigación automática está en pausa. Reactívala en Señales o elige «No investigar».');
     if (body.captureCapUsd !== undefined) {
       const cap = body.captureCapUsd;
@@ -2195,10 +2199,10 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
           return json(response, 200, url.searchParams.get('brief') === '1' ? { saved: true } : snapshot());
         }
         const maxUsd = action === 'research' ? body.maxUsd : undefined;
-        if (maxUsd !== undefined && (typeof maxUsd !== 'number' || !Number.isFinite(maxUsd) || maxUsd <= 0))
+        if (maxUsd !== undefined && (typeof maxUsd !== 'number' || !Number.isFinite(maxUsd) || maxUsd < 0 || (maxUsd === 0 && !(localModel && external?.search))))
           throw new Error('Confirma una reserva válida antes de investigar.');
         const scoped = body.hypothesisId !== undefined || body.quoteKey !== undefined;
-        if (scoped && (action !== 'research' || !body.caseVersion || !maxUsd || typeof body.hypothesisId !== 'string' || typeof body.quoteKey !== 'string')) {
+        if (scoped && (action !== 'research' || !body.caseVersion || maxUsd === undefined || typeof body.hypothesisId !== 'string' || typeof body.quoteKey !== 'string')) {
           throw new Error('Revisa la tarea y confirma su reserva antes de investigar.');
         }
         const operationId = await startOpportunityJob(id, action as OpportunityAction, false, { firstRequestMaxUsd: maxUsd }, body.caseVersion,

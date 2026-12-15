@@ -2,7 +2,7 @@ import {trUI,appLocale,language,initializeLanguage} from './language.js';
 import {icon, mountIcons} from './icons.js';
 import {readCase,nextStep} from './decisions.js';
 import {renderBusiness,installBusiness} from './business.js';
-import {citationCounts,citationReason,installHypotheses,renderHypotheses} from './hypotheses.js';
+import {researchNotice,citationCounts,citationReason,installHypotheses,renderHypotheses} from './hypotheses.js';
 import {interviewEvidence} from './validation.js';
 import {renderPotential} from './potential.js';
 import {bindContrast,renderContrast,renderContrastHistory} from './contrast.js';
@@ -297,7 +297,7 @@ function renderBanner() {
   banner.hidden = false;
   banner.innerHTML = `<span>${icon('info')} ${esc(trUI(world.pauseReason) || trUI('Simulación pausada por límite de consumo.'))}</span><button class="text-button" data-action="settings" data-settings-focus="budget">${trUI("Revisar presupuesto")} ${icon('arrow-right')}</button>`;
  } else if (barrio && world.mode === 'claude' && !isCycleValid()) {
-  banner.hidden = false; banner.innerHTML = `<span>${trUI("La simulación con Claude requiere un ciclo de facturación vigente.")}</span><button class="text-button" data-action="settings" data-settings-focus="budget">${trUI("Configurar ciclo")}</button>`;
+  banner.hidden = false; banner.innerHTML = `<span>${trUI("La simulación de pago requiere un ciclo de facturación vigente.")}</span><button class="text-button" data-action="settings" data-settings-focus="budget">${trUI("Configurar ciclo")}</button>`;
  } else if(barrio&&world.status==='paused'&&world.pauseReason&&world.pauseReason!=='Pausa del observador'){
   banner.hidden=false;banner.innerHTML=`<span>${icon('info')} ${esc(trUI(world.pauseReason))}</span>`;
  } else {banner.hidden = true;}
@@ -321,7 +321,7 @@ function renderHeader({syncSpeed = false} = {}) {
  const measured = system.effectiveSpeed, asked = num(world.speed, 1);
  const real = paused ? '' : !Number.isFinite(measured) ? trUI('Midiendo…') : Math.abs(measured - asked) < 0.05 ? '' : `real ${new Intl.NumberFormat(appLocale,{maximumFractionDigits:1}).format(measured)}×`;
  if ($('#effective-speed').textContent !== real) $('#effective-speed').textContent = real;
- const waiting = activeClaude && !paused && (world.hasPendingDecision??Boolean(world.pendingDecision)) ? trUI('Esperando a Claude') : '';
+ const waiting = activeClaude && !paused && (world.hasPendingDecision??Boolean(world.pendingDecision)) ? (connection.provider&&connection.provider!=='anthropic'?trUI('Esperando al modelo'):trUI('Esperando a Claude')) : '';
  const waitStatus = $('#simulation-wait');
  if (waitStatus.textContent !== waiting) waitStatus.textContent = waiting;
  $('#pause-button').dataset.action = paused ? 'resume' : 'pause';
@@ -722,7 +722,7 @@ function eventItem(event, full=false) {
  const personKey=id=>typeof event.id==='string'&&event.id?` data-focus-key="event:${esc(event.id)}:${esc(id)}"`:'';
  return `<li class="activity-item"><time>${full?`<span>${esc(eventDay(event))}</span> `:''}<span class="hour">${esc(eventTime(event))}</span></time><div class="activity-text"><h3>${esc(event.title || trUI('Novedad en el barrio'))}</h3>${event.description?`<p class="overflow-text">${esc(event.description)}</p>`:''}${people.length?`<div class="event-people">${people.map(id=>`<button class="event-person" data-resident="${esc(id)}"${personKey(id)}>${esc(agentName(id))}</button>`).join('')}</div>`:''}</div>${origin?`<span class="activity-source">${esc(origin)}</span>`:''}</li>`;
 }
-function sourceLabel(source){return ({initial:trUI('Condición inicial'),local:trUI('Vida cotidiana'),simulation:trUI('Vida cotidiana'),claude:'Claude',conversation:trUI('Conversación'),intervention:trUI('Intervención'),event:trUI('Evento'),tool:trUI('Herramienta'),research:trUI('Investigación'),system:trUI('Sistema')})[source] || String(source).replace(/_/g,' ');}
+function sourceLabel(source){return ({initial:trUI('Condición inicial'),local:trUI('Vida cotidiana'),simulation:trUI('Vida cotidiana'),claude:trUI('Modelo'),conversation:trUI('Conversación'),intervention:trUI('Intervención'),event:trUI('Evento'),tool:trUI('Herramienta'),research:trUI('Investigación'),system:trUI('Sistema')})[source] || String(source).replace(/_/g,' ');}
 function placeLabel(id) {return snapshot?.world?.places?.find(place=>place.id===id)?.name || id || 'Puerto Claro';}
 
 function renderEnvironment(world) {
@@ -803,7 +803,7 @@ function renderCouncil(){
 function renderLearning(agent){
  const knowledge=array(agent.knowledge).slice(-8).reverse();
  const enabled=snapshot.world.capabilities?.publicWebSearch&&snapshot.connection.configured;
- return `<section class="drawer-section"><h3>${trUI("Búsquedas y consejos")}</h3>${knowledge.length&&!enabled?`<p class="field-help">${trUI("Las nuevas consultas requieren Claude.")}</p>`:''}${knowledge.length?knowledge.map(k=>`<article class="learning-entry"><h4>${k.kind==='consult'?esc(snapshot.world.councilMentors?.find(m=>m.id===k.mentorId)?.name||trUI('Consejo registrado')):trUI('Búsqueda web')}</h4><p class="learning-query">${esc(k.query)}</p><p class="overflow-text">${esc(k.summary)}</p>${array(k.sources).filter(source=>safeURL(source.url)).length?`<ul class="source-list">${k.sources.filter(source=>safeURL(source.url)).map(source=>`<li><a href="${esc(safeURL(source.url))}" target="_blank" rel="noopener noreferrer">${esc(source.title||new URL(source.url).hostname)}${icon('external')}</a></li>`).join('')}</ul>`:''}<small>${esc(dateText(k.simTime))} · ${k.kind==='consult'?trUI('Consejo ficticio'):k.confidence==='unverified'?trUI('Sin fuentes comprobadas'):trUI('Fuentes consultadas')}</small></article>`).join(''):`<p class="drawer-empty">${enabled?trUI('Sin búsquedas ni consejos.'):trUI('Requiere Claude.')}</p>`}</section>`;
+ return `<section class="drawer-section"><h3>${trUI("Búsquedas y consejos")}</h3>${knowledge.length&&!enabled?`<p class="field-help">${trUI("Las nuevas consultas requieren un modelo activo.")}</p>`:''}${knowledge.length?knowledge.map(k=>`<article class="learning-entry"><h4>${k.kind==='consult'?esc(snapshot.world.councilMentors?.find(m=>m.id===k.mentorId)?.name||trUI('Consejo registrado')):trUI('Búsqueda web')}</h4><p class="learning-query">${esc(k.query)}</p><p class="overflow-text">${esc(k.summary)}</p>${array(k.sources).filter(source=>safeURL(source.url)).length?`<ul class="source-list">${k.sources.filter(source=>safeURL(source.url)).map(source=>`<li><a href="${esc(safeURL(source.url))}" target="_blank" rel="noopener noreferrer">${esc(source.title||new URL(source.url).hostname)}${icon('external')}</a></li>`).join('')}</ul>`:''}<small>${esc(dateText(k.simTime))} · ${k.kind==='consult'?trUI('Consejo ficticio'):k.confidence==='unverified'?trUI('Sin fuentes comprobadas'):trUI('Fuentes consultadas')}</small></article>`).join(''):`<p class="drawer-empty">${enabled?trUI('Sin búsquedas ni consejos.'):trUI('Requiere un modelo activo.')}</p>`}</section>`;
 }
 
 function renderResidentTools(agent) {
@@ -1133,12 +1133,12 @@ function renderResearchConfirm(o,{review}){
  const error=changed?trUI('La ficha cambió. Revisa la pregunta y vuelve a calcular la reserva.'):quote?.error;
  const free=num(snapshot.budget.categories?.research?.remainingUsd,NaN);
  const priced=!changed&&Number.isFinite(quote?.maxUsd),affordable=!Number.isFinite(free)||free>=quote?.maxUsd;
- const cost=priced?`${trUI("Reserva inicial estimada de")} <span class="num">${RESERVATION_DECIMALS.format(quote.maxUsd)}</span> USD. ${affordable?trUI('Cada llamada adicional tiene su propia reserva.'):trUI('Saldo insuficiente.')}`
+ const cost=priced&&quote.maxUsd===0?trUI("Modelo local · Sin coste de IA. La búsqueda usa internet."):priced?`${trUI("Reserva inicial estimada de")} <span class="num">${RESERVATION_DECIMALS.format(quote.maxUsd)}</span> USD. ${affordable?trUI('Cada llamada adicional tiene su propia reserva.'):trUI('Saldo insuficiente.')}`
   :error?esc(error):trUI('Calculando la reserva inicial…');
  const confirmButton=priced&&affordable?`<button class="button primary small" data-research="${id}" data-focus-key="review:confirm">${trUI("Confirmar investigación")}</button>`
   :error?`<button class="button small" data-action="research-quote-retry" data-research-target="${id}" data-focus-key="research-quote-retry">${trUI("Recalcular")}</button>`
   :`<button class="button primary small" type="button" disabled>${trUI("Confirmar investigación")}</button>`;
- return `<div class="confirm" role="group" aria-label="${trUI("Confirmar la investigación")}"><p id="confirm-note:${id}" data-focus-key="research:confirm-note" tabindex="-1"><strong>${prompt}</strong>${Number.isFinite(free)?` ${trUI("Quedan")} ${amount(free)} ${trUI("libres en investigación.")}`:''}</p>${impact}${question?`<p>${trUI("Pregunta para esta investigación ·")} `+esc(question)+'</p>':''}<p class="mesa-confirm-cost" role="status">${cost}</p><div class="run-actions">${confirmButton}<button class="button small" data-action="review-cancel" data-focus-key="review:cancel">${trUI("Cancelar")}${review?'<kbd>Esc</kbd>':''}</button></div></div>`;
+ return `<div class="confirm" role="group" aria-label="${trUI("Confirmar la investigación")}"><p id="confirm-note:${id}" data-focus-key="research:confirm-note" tabindex="-1"><strong>${prompt}</strong>${!snapshot.connection.localModel&&Number.isFinite(free)?` ${trUI("Quedan")} ${amount(free)} ${trUI("libres en investigación.")}`:''}</p>${impact}${question?`<p>${trUI("Pregunta para esta investigación ·")} `+esc(question)+'</p>':''}<p class="source-note">${esc(researchNotice(snapshot.connection,Boolean(task)))}</p><p class="mesa-confirm-cost" role="status">${cost}</p><div class="run-actions">${confirmButton}<button class="button small" data-action="review-cancel" data-focus-key="review:cancel">${trUI("Cancelar")}${review?'<kbd>Esc</kbd>':''}</button></div></div>`;
 }
 
 /** Keep the case action beside the pager, even while the detail loads. */
@@ -1188,7 +1188,7 @@ function renderPrototypeTests(card,editable=false,locked=false){
 function renderOpportunityActions(o,state,{review=false}={}){
  const id=esc(o.id),eligibility=o.eligibility||{},open=state.open,claude=claudeStatus(),ready=claude.state==='ok'&&open,locked=state.locked;
  const research=o.research,hasIdea=Boolean(o.idea)&&!o.ideaStale,hasLab=Boolean(o.lab)&&!o.labStale,real=isRealSignal(o);
- const webIssue=ready&&snapshot.connection.webReady===false?trUI('Para investigar con citas, habilita Anthropic en .env.'):'';
+ const webIssue=ready&&snapshot.connection.webReady===false?researchNotice(snapshot.connection):'';
  const can={research:ready&&!webIssue&&eligibility.canInvestigate===true,idea:ready&&eligibility.canIdea===true,lab:ready&&eligibility.canLab===true,neighborhood:ready&&eligibility.canAskNeighborhood===true,prototype:ready&&eligibility.canPrototype===true};
  const reasons={research:webIssue||trUI(eligibility.researchBlockedReason),idea:trUI(eligibility.ideaBlockedReason),lab:trUI(eligibility.labBlockedReason),prototype:trUI(eligibility.prototypeBlockedReason),
   // A process from before this step answers nothing about it: asking would fail, so the button waits for a restart and says so.
@@ -1259,7 +1259,7 @@ function renderOpportunityActions(o,state,{review=false}={}){
   `<button type="button" class="button primary" data-action="see-hypotheses" data-focus-key="see-hypotheses:${id}">${trUI("Ver hipótesis")}</button>`:
   `<button type="button" class="button primary" data-hypothesis-new="${id}" data-case-version="${esc(o.caseVersion)}" data-focus-key="start-task:${id}" aria-haspopup="dialog" ${locked?'disabled':''}>${unaddressable(o)?trUI('Acotar la tarea'):trUI('Explorar hipótesis')}</button><span class="source-note">${trUI("Sin coste · Elige una cita y prepara una propuesta")}</span>`:'';
  const prominent=next==='interview'?decisionButton:stages[next]||shortcut;
- const hypotheses=real&&o.caseVersion?renderHypotheses(o,{locked:locked||Boolean(reviewConfirm),canResearch:ready&&!webIssue,
+ const hypotheses=real&&o.caseVersion?renderHypotheses(o,{connection:snapshot.connection,locked:locked||Boolean(reviewConfirm),canResearch:ready&&!webIssue,
   reason:webIssue||claude.reason||claude.label,confirmId:scoped||'',confirmHTML:scoped?renderResearchConfirm(o,{review}):''}):'';
  const context=action=>next===action?'':stages[action]||'';
  const manual=real&&!confirming?renderContrast(o,{locked:locked||Boolean(scoped),primary:next==='contrast',cards:snapshot.world.opportunities}):'';
@@ -1499,7 +1499,7 @@ async function loadResearchQuote(id,returnKey=researchQuote?.id===id?researchQuo
   const target=hypothesisId?'?hypothesisId='+encodeURIComponent(hypothesisId):'';
   const quote=await api(`/api/opportunities/${encodeURIComponent(id)}/research/quote${target}`);
   if(hypothesisId&&(quote.hypothesisId!==hypothesisId||!quote.quoteKey))throw new Error(trUI('No se pudo confirmar la tarea elegida.'));
-  if(quote?.scope!=='first_request'||!Number.isFinite(quote.maxUsd)||quote.maxUsd<=0)throw new Error(trUI('No se pudo calcular la reserva.'));
+  if(quote?.scope!=='first_request'||!Number.isFinite(quote.maxUsd)||quote.maxUsd<0||(quote.maxUsd===0&&!(snapshot.connection.localModel&&snapshot.connection.webProvider==='searxng')))throw new Error(trUI('No se pudo calcular la reserva.'));
   if(quote.caseVersion&&quote.caseVersion!==pending.caseVersion)throw new Error(trUI('La ficha cambió. Revisa la pregunta y vuelve a calcular la reserva.'));
   if(reviewConfirm===id&&researchQuote===pending)researchQuote={...pending,maxUsd:quote.maxUsd,quoteKey:quote.quoteKey};
  }catch(error){
@@ -1518,6 +1518,7 @@ function reviewInvestigate(id=reviewCurrent()?.id,fromTrigger=false,hypothesisId
  const o=readOpportunity(id);if(!o||o.summaryOnly)return;
  const state=opportunityState(o),claude=claudeStatus();
  const task=hypothesisId&&array(o.hypotheses).find(item=>item.id===hypothesisId);
+ if(snapshot.connection.webReady===false){toast(researchNotice(snapshot.connection),true);return;}
  if(hypothesisId&&!task?.canResearch){toast(trUI(task?.reason)||trUI('Revisa las citas seleccionadas.'),true);return;}
  const why=!state.open?trUI('La oportunidad está descartada.'):claude.state!=='ok'?(claude.reason||claude.label):state.locked?trUI('Hay un encargo en curso.'):!task&&o.eligibility?.canInvestigate!==true?(trUI(o.eligibility?.researchBlockedReason)||trUI('Esta oportunidad no se puede investigar.')):'';
  if(why){toast(why,true);return;}
@@ -1585,7 +1586,7 @@ function renderUsageHistory(recent) {
    costLabel = Number.isFinite(reserved) ? `${trUI("Reservada ·")} ${fineAmount(reserved)}` : trUI('Reservada');
   }
   const category = Object.hasOwn(FUNDS, request.category) ? FUNDS[request.category] : request.category || '—';
-  return `<tr><td class="when">${esc(when(request.createdAt))}</td><td class="what">${esc(request.purpose || request.description || request.title || trUI('Llamada a Claude'))}${request.operationPhase?`<small>${esc([phase(request),request.nicheName,request.cardTitle||request.cardId].filter(Boolean).join(' · '))}</small>`:''}${usage.observerReconciliation?.reason?`<small>${trUI("Conciliada ·")} ${esc(usage.observerReconciliation.reason)} · ${RESERVATION_DECIMALS.format(num(request.actualUsd))} USD</small>`:''}${request.chargedCycleStart&&request.chargedCycleStart!==request.cycleStart?`<small>${trUI("Cargo en ciclo del")} ${esc(formatDate(request.chargedCycleStart,{year:true}))}</small>`:''}</td><td class="fund">${esc(category)}</td>
+  return `<tr><td class="when">${esc(when(request.createdAt))}</td><td class="what">${esc(request.purpose || request.description || request.title || trUI('Llamada al modelo'))}${request.operationPhase?`<small>${esc([phase(request),request.nicheName,request.cardTitle||request.cardId].filter(Boolean).join(' · '))}</small>`:''}${usage.observerReconciliation?.reason?`<small>${trUI("Conciliada ·")} ${esc(usage.observerReconciliation.reason)} · ${RESERVATION_DECIMALS.format(num(request.actualUsd))} USD</small>`:''}${request.chargedCycleStart&&request.chargedCycleStart!==request.cycleStart?`<small>${trUI("Cargo en ciclo del")} ${esc(formatDate(request.chargedCycleStart,{year:true}))}</small>`:''}</td><td class="fund">${esc(category)}</td>
    <td class="model">${esc(request.model || '—')}</td><td class="n" data-label="${trUI("Entrada")}">${input === null ? '—' : tokens.format(input)}</td><td class="n" data-label="${trUI("Salida")}">${output === null ? '—' : tokens.format(output)}</td><td class="n cost">${costLabel}${Number.isFinite(cost) && request.status !== 'released' && request.status !== 'reserved' ? ' <span class="usage-mobile-currency">USD</span>' : ''}</td></tr>`;
  };
  const table=calls=>`<div class="table-scroll"><table class="usage-table"><thead><tr><th scope="col">${trUI("Cuándo")}</th><th scope="col">${trUI("Actividad")}</th><th scope="col">${trUI("Partida")}</th><th scope="col">${trUI("Modelo")}</th>
@@ -1618,7 +1619,7 @@ function renderUsageHistory(recent) {
   ${tools}${shown.length ? `${content}${renderListPagination(page,{list:'usage',label:grouped?trUI('Páginas de ejecuciones'):trUI('Páginas de llamadas')})}<p class="cost-note">${trUI("La entrada incluye tokens de caché.")}</p>` : `<p class="section-empty">${recent.length?trUI('Ninguna llamada coincide con estos filtros.'):trUI('Sin llamadas registradas.')}</p>`}</section>`;
 }
 
-const RECEIPT_CAUSES={connection_error:trUI('fallo de red o tiempo agotado'),http_error:trUI('error de Claude'),unreadable_response:trUI('respuesta ilegible'),missing_usage:trUI('sin datos de consumo'),missing_web_search_usage:trUI('sin recuento de búsquedas'),invalid_usage:trUI('consumo sin valorar'),unpriced_usage:trUI('consumo sin valorar'),interrupted:trUI('cargo pendiente tras interrupción')};
+const RECEIPT_CAUSES={connection_error:trUI('fallo de red o tiempo agotado'),http_error:trUI('error del proveedor'),unreadable_response:trUI('respuesta ilegible'),missing_usage:trUI('sin datos de consumo'),missing_web_search_usage:trUI('sin recuento de búsquedas'),invalid_usage:trUI('consumo sin valorar'),unpriced_usage:trUI('consumo sin valorar'),interrupted:trUI('cargo pendiente tras interrupción')};
 function uncertainReservations(){
  const budget=snapshot?.budget;
  return [...array(budget?.uncertainReservations),...array(budget?.unconfirmedReleases)].filter(item=>item&&typeof item.id==='string'&&item.id);
@@ -1635,12 +1636,12 @@ function renderUncertainReservations(){
  const list=uncertainReservations();
  if(!list.length)return '';
  const detail=item=>[esc(Object.hasOwn(FUNDS,item.category)?FUNDS[item.category]:trUI('Sin partida')),reservationHold(item),esc(typeof item.cause==='string'&&Object.hasOwn(RECEIPT_CAUSES,item.cause)?RECEIPT_CAUSES[item.cause]:trUI('cargo sin confirmar')),esc(dateText(item.createdAt)),esc(reservationCycle(item))].filter(Boolean).join(' · ');
- return `<section class="uncertain" aria-labelledby="uncertain-title"><div class="table-bar"><h2 id="uncertain-title" tabindex="-1" data-focus-key="uncertain-title">${trUI("Reservas sin confirmar")}</h2></div><p class="panel-note">${trUI("Comprueba el cargo en Anthropic.")}</p><ul class="uncertain-list">${list.map(item=>`<li><div><strong>${esc(item.purpose||trUI('Llamada a Claude'))}</strong><span>${detail(item)}</span></div><button class="button small" data-release-reservation="${esc(item.id)}" data-focus-key="release:${esc(item.id)}">${trUI("Conciliar")}</button></li>`).join('')}</ul></section>`;
+ return `<section class="uncertain" aria-labelledby="uncertain-title"><div class="table-bar"><h2 id="uncertain-title" tabindex="-1" data-focus-key="uncertain-title">${trUI("Reservas sin confirmar")}</h2></div><p class="panel-note">${trUI("Comprueba el cargo con tu proveedor.")}</p><ul class="uncertain-list">${list.map(item=>`<li><div><strong>${esc(item.purpose||trUI('Llamada al modelo'))}</strong><span>${detail(item)}</span></div><button class="button small" data-release-reservation="${esc(item.id)}" data-focus-key="release:${esc(item.id)}">${trUI("Conciliar")}</button></li>`).join('')}</ul></section>`;
 }
 function openReservationRelease(id){
  const item=uncertainReservations().find(entry=>entry.id===id);if(!item)return;
  reservationReleasing={id:item.id,released:item.released===true};
- $('#reservation-summary').innerHTML=[esc(item.purpose||trUI('Llamada a Claude')),reservationHold(item),esc(reservationCycle(item))].filter(Boolean).join(' · ');
+ $('#reservation-summary').innerHTML=[esc(item.purpose||trUI('Llamada al modelo')),reservationHold(item),esc(reservationCycle(item))].filter(Boolean).join(' · ');
  $('#reservation-release-option').disabled=$('#reservation-release-option').hidden=reservationReleasing.released;
  $('#reservation-decision').value='charge';updateReservationDecision();
  $('#reservation-request-id').hidden=!item.requestId;
@@ -1757,10 +1758,12 @@ function renderBudget(){
  const claude=claudeStatus(),stopReason=String(claude.reason||claude.label).replace(/\.$/,'');
  const lifeStopped=world.mode==='claude'&&claude.state==='off'?`<span class="run-state" data-status="stopped">${trUI("no disponible:")} ${esc(stopReason.charAt(0).toLowerCase()+stopReason.slice(1))}</span>`:'';
  const period=budget.cycleStart&&budget.cycleEnd?`<span>${esc(dateText(budget.cycleStart))} — ${esc(dateText(budget.cycleEnd))}</span>${budget.billingDay!=null?`<span>${trUI("Renueva el")} ${esc(budget.billingDay)} ${trUI("de cada mes")}</span>`:''}${cycleValid?'':`<span class="run-state" data-status="failed">${trUI("No vigente")}</span>`}`:`<span>${trUI("Sin configurar")}</span>`;
+ const providerName=esc(snapshot.connection.providerLabel||'Claude');
+ const providerCopy=key=>trUI(key).replace('Claude',()=>providerName);
  const facts=[
   // A pilot that is off has nothing to count.
   !pilot||typeof pilot!=='object'?null:pilot.enabled===false?[trUI('Piloto'),`<span>${trUI("Desactivado")}</span>`]:[trUI('Piloto'),`<span>${pilot.exhausted||pilot.timeExhausted?trUI('Terminado'):trUI('Activo')}</span>${Number.isFinite(pilot.limitUsd)?`<span>${figure(pilot.spentUsd)} ${trUI("de")} ${figure(pilot.limitUsd)} USD</span>`:''}${Number.isFinite(pilot.limitMs)?`<span><span class="num">${Math.floor(num(pilot.activeMs)/3600000)}</span> h <span class="num">${Math.floor(num(pilot.activeMs)%3600000/60000)}</span> ${trUI("min de")} <span class="num">${pilot.limitMs/3600000}</span> ${trUI("h activas")}</span>`:''}`],
-  [trUI('Modo'),`<span>${world.mode==='claude'?trUI('Con Claude'):trUI('Local, sin Claude')}</span>${lifeStopped}<button class="text-button" data-action="${world.mode==='claude'||claudeReady()?'toggle-mode':'settings'}" data-focus-key="budget-mode" ${modeBusy?'disabled':''}>${world.mode==='claude'?trUI('Usar modo local'):claudeReady()?trUI('Activar Claude'):trUI('Configurar Claude')}</button>`],
+  [trUI('Modo'),`<span>${world.mode==='claude'?providerCopy('Con Claude'):providerCopy('Local, sin Claude')}</span>${lifeStopped}<button class="text-button" data-action="${world.mode==='claude'||claudeReady()?'toggle-mode':'settings'}" data-focus-key="budget-mode" ${modeBusy?'disabled':''}>${world.mode==='claude'?trUI('Usar modo local'):claudeReady()?providerCopy('Activar Claude'):providerCopy('Configurar Claude')}</button>`],
  ].filter(Boolean);
  return `<div class="budget-workspace">
   <section class="deposits" aria-labelledby="deposits-title">
@@ -1956,9 +1959,12 @@ function openSettings(focus=null) {
  editingSettingsRevision=connection.settingsRevision;
  const alternative=connection.provider&&connection.provider!=='anthropic';
  $('#anthropic-controls').hidden=Boolean(alternative||connection.demo);
- $('#provider-info').textContent=connection.demo?trUI('Esta demo no usa credenciales.'):alternative?
-  connection.providerLabel+' · '+connection.lifeModel+`${trUI(". Configurado en .env.")} `+(connection.webReady?trUI('Investigación con citas activada mediante Anthropic.'):trUI('La investigación con citas requiere activar Anthropic por separado.')) :
-  trUI('Claude usa la clave de Anthropic. Para usar OpenAI, Gemini u Ollama, elige ASSAY_PROVIDER en .env. En Presupuesto, asigna un límite antes de empezar.');
+ const webInfo=connection.webReady
+  ? [trUI('Investigación con citas'),connection.webProvider==='searxng'?'SearXNG + '+connection.providerLabel:'Anthropic',connection.webModel].filter(Boolean).join(' · ')
+  : connection.webProvider==='off'?trUI('La investigación web está desactivada.'):trUI('Falta configurar la clave para la investigación web.');
+ $('#provider-info').textContent=connection.demo?trUI('Esta demo no usa credenciales.'):
+  (alternative?connection.providerLabel+' · '+connection.lifeModel+trUI(". Configurado en .env."):
+  trUI('Claude usa la clave de Anthropic. Para usar OpenAI, Gemini u Ollama, elige ASSAY_PROVIDER en .env. En Presupuesto, asigna un límite antes de empezar.'))+' '+webInfo;
  // Without credentials Reddit is searched inside the owner's Chrome when OpenCLI is installed. The section says
  // which way it goes, and folds the fields of the application while the other way is the one in use.
  const chrome=!reddit&&connection.redditVia==='opencli',missing=!reddit&&!chrome&&connection.redditVia===null;
@@ -2059,7 +2065,7 @@ async function toggleMode() {
  if(snapshot.world.mode!=='claude'&&!claudeReady()){openSettings();return;}
  modeBusy=true;renderView();
  const mode = snapshot.world.mode==='claude'?'local':'claude';
- try {const success=await control({action:'mode',mode});if(success)toast(mode==='claude'?trUI('Claude activado.'):trUI('Modo local activado.'));}
+ try {const success=await control({action:'mode',mode});if(success)toast(mode==='claude'?trUI('Claude activado.').replace('Claude',()=>snapshot.connection.providerLabel||'Claude'):trUI('Modo local activado.'));}
  finally{modeBusy=false;renderView();}
 }
 
@@ -3015,7 +3021,7 @@ $('#query-dialog').addEventListener('close',()=>{queryTarget=null;});
 function updateReservationDecision(){
  const decision=$('#reservation-decision').value,charge=decision==='charge';
  $('#reservation-cost-label').hidden=$('#reservation-cost').disabled=$('#reservation-cost').hidden=!charge;
- $('#reservation-cost-help').textContent=charge?trUI('Introduce el importe verificado en Anthropic.'):
+ $('#reservation-cost-help').textContent=charge?trUI('Introduce el importe verificado con el proveedor.'):
   decision==='none'?trUI('Quedará registrado un cargo confirmado de 0 USD.'):trUI('El saldo volverá a estar disponible. El posible cargo seguirá pendiente de conciliación.');
  $('#reservation-submit').textContent=charge?trUI('Registrar importe'):decision==='none'?trUI('Confirmar 0 USD'):trUI('Liberar sin confirmar');
  $('#reservation-error').hidden=true;
@@ -3604,7 +3610,7 @@ installBusiness({doc:document,getCard:readOpportunity,notify:toast,save:async(id
  await refresh({force:true});
  toast(body.remove?trUI('Evaluación eliminada.'):trUI('Evaluación guardada en este equipo.'));
 }});
-installHypotheses({doc:document,getCard:readOpportunity,save:saveHypothesis,research:(id,task)=>reviewInvestigate(id,true,task),notify:toast});
+installHypotheses({doc:document,getCard:readOpportunity,getConnection:()=>snapshot.connection,save:saveHypothesis,research:(id,task)=>reviewInvestigate(id,true,task),notify:toast});
 bindContrast({api,refresh,toast});
 void refresh();
 if(currentView==='signals'||currentView==='niches')void loadSignals();

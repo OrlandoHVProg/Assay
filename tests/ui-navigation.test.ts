@@ -2723,7 +2723,8 @@ test('el barrio habla en español y no se repite: «Mentores», la actividad sin
  const activity=ui('#conversations',busy);
  const origins=()=>[...activity.markup().matchAll(/<span class="activity-source">([^<]*)<\/span>/g)].map(match=>match[1]);
  assert.deepEqual(origins(),['Intervención','Vida cotidiana']);
- activity.run("snapshot.world.mode='local';renderView();");assert.deepEqual(origins(),['Claude','Intervención','Claude']);
+ // The legacy event key 'claude' is shared by all providers. It does not identify the model used at the time.
+ activity.run("snapshot.world.mode='local';renderView();");assert.deepEqual(origins(),['Modelo','Intervención','Modelo']);
  // The log has its own heading between the title of the page and its entries; the tab in view says so to a screen reader.
  assert.match(activity.markup(),/<h2 class="sr-only">Registro<\/h2><ol class="activity-list full-timeline">/);
  assert.match(activity.markup(),/data-focus-key="activity-tab:all" aria-current="page">Toda<\/a>/);
