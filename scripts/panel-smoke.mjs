@@ -220,7 +220,9 @@ try {
     const isFocused = async control => {
       // A filter change may replace the rows and restore keyboard focus in the following frame.
       await control.and(page.locator(':focus')).waitFor({state:'attached',timeout:3000});
-      return control.evaluate(node => node === document.activeElement);
+      // A detached handle cannot be compared to the new active element. The selector
+      // itself must match the focus state in one DOM read.
+      return control.and(page.locator(':focus')).count().then(n => n===1);
     };
     const activate = control => viewport.isMobile ? control.tap() : control.click();
     const signalsQueue = '.signal-queue';
@@ -761,12 +763,14 @@ try {
     });
     await layout.keyboard.press('End');
     await options.locator('[data-cluster-filter="all"]:focus').waitFor({timeout: 3000});
-    assert.ok(await options.locator('[data-cluster-filter="all"]').evaluate(node => node === document.activeElement), 'Fin en ' + width + '×' + height);
+    assert.ok(await layout.evaluate(() => document.activeElement?.dataset.clusterFilter === 'all'), 'Fin en ' + width + '×' + height);
     await layout.keyboard.press('Escape');
     await options.waitFor({ state: 'hidden' });
-    await layout.locator('#signal-stage:focus').waitFor({timeout:3000});
-    assert.ok(await stage.evaluate(node => node === document.activeElement));
     await stable();
+    await settle();
+    await layout.waitForFunction(() => document.activeElement?.id === 'signal-stage', null, {timeout:3000});
+    assert.ok(await layout.evaluate(() => document.querySelector('#signal-stage') === document.activeElement),
+      'El selector conserva el foco tras Escape a ' + width);
     assert.ok(await layout.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Desbordamiento a ' + width);
     if (width === 1280 && height === 720) {
       const source = layout.locator('.signal-case .mesa-quote figcaption');
