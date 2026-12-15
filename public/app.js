@@ -247,14 +247,16 @@ function claudeReady() { return Boolean(snapshot?.connection?.configured && isCy
 /** Whether paid work can run and, if not, the one thing in the way. Mirrors the gate of the server, from the snapshot. */
 function claudeStatus() {
  const {connection,budget}=snapshot,pilot=budget.pilot||{};
- const off=reason=>({state:'off',label:'Claude no disponible',reason});
+ const label=esc(connection.providerLabel||'Claude');
+ const off=reason=>({state:'off',label:label+' no disponible',reason});
+ if(connection.demo)return {state:'off',label:'Demo local',reason:'Ejemplos ficticios. Sin gasto.'};
  if(!connection.configured)return off('Falta la clave de API.');
  if(!connection.billingConfigured)return off('Falta el ciclo de facturación.');
  if(!isCycleValid())return off('El ciclo de facturación no está vigente.');
  if(budget.blockedReason||budget.exhausted)return off(typeof budget.blockedReason==='string'&&budget.blockedReason?budget.blockedReason:'El presupuesto del ciclo está agotado.');
  if(pilot.enabled&&(pilot.exhausted||pilot.timeExhausted))return off('El piloto ha terminado.');
- if(pilot.enabled)return {state:'limited',label:'Claude limitado',reason:'Piloto activo: buscar e investigar quedan bloqueados.'};
- return {state:'ok',label:'Claude disponible',reason:''};
+ if(pilot.enabled)return {state:'limited',label:label+' limitado',reason:'Piloto activo: buscar e investigar quedan bloqueados.'};
+ return {state:'ok',label:label+' disponible',reason:''};
 }
 /** Keep the research balance and Claude status available from every screen. */
 function renderRail() {
@@ -282,7 +284,13 @@ function renderRail() {
 /** Notices of the simulated neighbourhood stay in its views; a spending limit is everybody's business. */
 function renderBanner() {
  const {world}=snapshot,banner=$('#system-banner'),barrio=NEIGHBORHOOD_VIEWS.includes(currentView);
- if (world.status === 'budget_paused') {
+ if(snapshot.connection.demo){
+  banner.hidden=false;
+  banner.innerHTML='<span>Demo · Datos ficticios. Los cambios se borran al salir.</span><a href="#opportunities/case/demo-turnos/idea">Evaluar un ejemplo</a>';
+ } else if(!snapshot.connection.billingConfigured&&snapshot.connection.provider&&currentView==='signals'){
+  banner.hidden=false;
+  banner.innerHTML='<span>Empieza por elegir un nicho. Para analizar señales, configura la IA y asigna un presupuesto.</span><button class="text-button" data-action="settings">Configurar</button>';
+ } else if (world.status === 'budget_paused') {
   banner.hidden = false;
   banner.innerHTML = `<span>${icon('info')} ${esc(world.pauseReason || 'Simulación pausada por límite de consumo.')}</span><button class="text-button" data-action="settings" data-settings-focus="budget">Revisar presupuesto ${icon('arrow-right')}</button>`;
  } else if (barrio && world.mode === 'claude' && !isCycleValid()) {
@@ -1861,6 +1869,7 @@ function renderModelCatalog({reset=false}={}){
 }
 
 async function loadModelCatalog(){
+ if(snapshot?.connection?.demo || snapshot?.connection?.provider && snapshot.connection.provider!=='anthropic')return;
  if(modelCatalog.pending)return modelCatalog.pending;
  const key=$('#api-key').value.trim();
  if(!key&&!snapshot.connection.configured)return null;
@@ -1934,6 +1943,11 @@ function openSettings(focus=null) {
  selectSettingsPane(section);
  const {budget,connection}=snapshot,reddit=connection.redditConfigured===true;
  editingSettingsRevision=connection.settingsRevision;
+ const alternative=connection.provider&&connection.provider!=='anthropic';
+ $('#anthropic-controls').hidden=Boolean(alternative||connection.demo);
+ $('#provider-info').textContent=connection.demo?'Esta demo no usa credenciales.':alternative?
+  connection.providerLabel+' · '+connection.lifeModel+'. Configurado en .env. '+(connection.webReady?'Investigación con citas activada mediante Anthropic.':'La investigación con citas requiere activar Anthropic por separado.') :
+  'Claude usa la clave de Anthropic. Para usar OpenAI, Gemini u Ollama, elige ASSAY_PROVIDER en .env. En Presupuesto, asigna un límite antes de empezar.';
  // Without credentials Reddit is searched inside the owner's Chrome when OpenCLI is installed. The section says
  // which way it goes, and folds the fields of the application while the other way is the one in use.
  const chrome=!reddit&&connection.redditVia==='opencli',missing=!reddit&&!chrome&&connection.redditVia===null;
@@ -1960,10 +1974,10 @@ function openSettings(focus=null) {
  $('#billing-start').value=String(budget.cycleStart||'').slice(0,10);
  $('#billing-end').value=String(budget.cycleEnd||'').slice(0,10);
  $('#billing-mode').value=budget.billingDay!=null||!budget.configured?'monthly':'fixed';
- $('#billing-day').value=budget.billingDay||Number(String(budget.cycleStart||'').slice(8,10))||16;
+ $('#billing-day').value=budget.billingDay||Number(String(budget.cycleStart||'').slice(8,10))||1;
  updateBillingFields();
- for(const [id,fallback] of [['life',55],['research',20],['margin',10]])$(`#${id}-budget`).value=num(budget.categories?.[id]?.limitUsd,fallback);
- $('#change-budget-limit').checked=false;
+ for(const [id,fallback] of [['life',0],['research',0],['margin',0]])$(`#${id}-budget`).value=num(budget.categories?.[id]?.limitUsd,fallback);
+ $('#change-budget-limit').checked=!budget.configured&&budget.limitUsd===0;
  $('#pilot-enabled').checked=budget.pilot?.enabled!==false;
  $('#settings-error').hidden=true;
  updateBudgetTotal();openDialog('settings-dialog');
@@ -3502,11 +3516,11 @@ $('#settings-form').addEventListener('submit',async event=>{
   selectSettingsPane('budget');
   showFormError('settings',`Las partidas superan el límite de ${usd(monthlyLimitUsd)} USD. Redistribúyelas o marca «Cambiar el límite».`);return;
  }
- if(assigned<=0){showFormError('settings','El presupuesto total debe ser mayor que cero.');return;}
+ if(assigned<=0){selectSettingsPane('budget');showFormError('settings','El presupuesto total debe ser mayor que cero.');return;}
  // The server preserves its own ceiling when omitted, even if another tab changed it.
  const body={settingsRevision:editingSettingsRevision,allocations,...(data.get('changeBudgetLimit')==='on'?{monthlyLimitUsd}:{}),...(monthly?{billingDay}:{billingCycleStart:start||null,billingCycleEnd:end||null}),pilotEnabled:data.get('pilotEnabled')==='on'};
  const apiKey=String(data.get('apiKey')||'').trim();
- for(const [,name] of MODEL_FIELDS){const selected=data.get(name);if(selected)body[name]=selected;}
+ if(!snapshot.connection.provider||snapshot.connection.provider==='anthropic')for(const [,name] of MODEL_FIELDS){const selected=data.get(name);if(selected)body[name]=selected;}
  // An empty field keeps what is saved; the server validates the format and answers with a sentence for this form.
  for(const name of ['redditClientId','redditClientSecret']){const value=String(data.get(name)||'').trim();if(value)body[name]=value;}
  if(data.get('redditClear')==='on')body.redditClear=true;

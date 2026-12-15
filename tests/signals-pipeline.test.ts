@@ -608,7 +608,7 @@ test('las peticiones de la tubería son válidas para el cliente real de Claude,
   assert.deepEqual(reserved.map(entry => entry.purpose), ['Señales: explorar la web (Turnos)', 'Señales: extraer (Turnos)', 'Señales: agrupar (Turnos)']);
   assert.ok(settled > 0 && Math.abs(summary.costUsd - settled) < 1e-6);
   const [scout, extract, cluster] = api.bodies;
-  assert.deepEqual(scout.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }]);
+  assert.deepEqual(scout.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3, blocked_domains: ['trustmrr.com','trustmmr.com'] }]);
   assert.equal(scout.output_config.effort, 'low');
   assert.equal(extract.output_config.format.type, 'json_schema');
   assert.equal(extract.output_config.effort, 'low');

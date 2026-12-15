@@ -509,22 +509,27 @@ export async function checkPrototype(prototype: Record<string, unknown>, dataDir
   const browser = await chromium.launch({ chromiumSandbox: true, executablePath: process.env.ASSAY_CHROME,
     timeout: 8000, args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'] })
     .catch(() => { throw new Error('No se pudo abrir Chromium en modo aislado. Revisa la instalación de Playwright.'); });
+  let phase = 'contexto';
   const failed = (note: string) => ({ outcome: 'failed' as const, note });
   try {
     const context = await browser.newContext({ offline: true, serviceWorkers: 'block', acceptDownloads: false,
       permissions: [], locale: 'es-ES', viewport: { width: 390, height: 844 } });
-    context.setDefaultTimeout(2200);
+    context.setDefaultTimeout(6000);
     let blocked = false;
     await context.route('**/*', route => { blocked = true; return route.abort(); });
     await context.routeWebSocket('**/*', socket => { blocked = true; return socket.close(); });
+    phase = 'página';
     const page = await context.newPage();
     page.on('pageerror', () => { blocked = true; });
+    phase = 'marco';
     await page.setContent('<iframe sandbox="allow-scripts" width="370" height="800"></iframe>');
+    phase = 'contenido';
     await page.locator('iframe').evaluate((node, source) => { (node as { srcdoc: string }).srcdoc = source; }, html);
     const frame = page.frameLocator('iframe');
     const state = frame.locator('[data-assay-state]');
     const example = frame.locator('[data-assay-example]');
     const normalized = (text: string) => text.trim().replace(/\s+/g, ' ');
+    phase = 'estado inicial';
     await state.waitFor({ state: 'visible' });
     if (!await example.isVisible() || normalized(await example.innerText()) !== normalized(task.example))
       return failed('No se encontraron los datos ficticios previstos.');
@@ -532,12 +537,16 @@ export async function checkPrototype(prototype: Record<string, unknown>, dataDir
       return failed('El estado inicial no coincide con lo previsto.');
     const button = frame.getByRole('button', { name: task.action, exact: true });
     if (!await button.isVisible() || !await button.isEnabled()) return failed('La acción prevista no está disponible.');
+    phase = 'acción';
     await button.click();
-    await frame.locator('[data-assay-state]').filter({ hasText: task.expected }).waitFor({ state: 'visible' });
+    phase = 'resultado';
+    await state.filter({ hasText: task.expected }).waitFor({ state: 'visible' });
     if (blocked || !await state.isVisible() || normalized(await state.innerText()) !== normalized(task.expected))
       return failed('El resultado no coincide o hubo un error al ejecutar la tarea sin red.');
     return { outcome: 'passed' as const, note: 'El botón cambió el estado visible al resultado esperado en Chromium a 390 px.' };
-  } catch {
-    return failed('No se pudo completar la tarea prevista sin red. Revisa el ejemplo y el cambio de estado.');
+  } catch (error) {
+    // Surface the failed browser step without printing user material or generated HTML.
+    const action = error instanceof Error ? error.message.match(/^(locator\.\w+|page\.\w+|browser\.\w+|frame\.\w+|browserContext\.\w+)/)?.[0] : null;
+    return failed('No se pudo completar la tarea prevista sin red. Revisa el ejemplo y el cambio de estado.' + ' (' + phase + (action ? ', ' + action : '') + ')');
   } finally { await browser.close(); }
 }

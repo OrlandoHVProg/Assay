@@ -367,7 +367,7 @@ test('búsqueda de research acota una consulta, reserva contexto y cobra tarifa 
   ] });
   const { client, ledger, calls } = harness({ response });
   const result = await client.complete({ ...prompt, category: 'research', webSearch: true, maxTokens: 200 });
-  assert.deepEqual(calls[0].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1 }]);
+  assert.deepEqual(calls[0].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1, blocked_domains: ['trustmrr.com','trustmmr.com'] }]);
   assert.deepEqual(calls[0].body.tools, calls[1].body.tools);
   assert.equal(calls[1].body.model, 'claude-sonnet-5-5');
   assert.ok(ledger.requests[0].maxUsd >= 2.012);
@@ -486,7 +486,7 @@ test('investigación de 8192 tokens reserva salida completa y búsqueda antes de
   assert.deepEqual(ledger.events, ['count', 'reserve', 'paid', 'settle']);
   assert.deepEqual(calls[0].body.output_config, { effort: 'low' });
   assert.deepEqual(calls[1].body.output_config, calls[0].body.output_config);
-  assert.deepEqual(calls[1].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1 }]);
+  assert.deepEqual(calls[1].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1, blocked_domains: ['trustmrr.com','trustmmr.com'] }]);
   assert.equal(calls[1].body.max_tokens, 8192);
   assert.equal(ledger.requests[0].category, 'research');
   // Includes at least 1M search context tokens, 8192 output tokens and one search.
@@ -612,7 +612,7 @@ test('una búsqueda de vida conserva la herramienta de un uso y la misma reserva
   const usage = { input_tokens: 400, output_tokens: 60, server_tool_use: { web_search_requests: 1 } };
   const { client, calls, ledger } = harness({ response: completion({ usage }) });
   await client.complete({ ...prompt, maxTokens: 4096, webSearch: true });
-  const body = `${lifeBody},"tools":[{"type":"web_search_20250305","name":"web_search","max_uses":1}]`;
+  const body = `${lifeBody},"tools":[{"type":"web_search_20250305","name":"web_search","max_uses":1,"blocked_domains":["trustmrr.com","trustmmr.com"]}]`;
   assert.equal(calls[0].init.body, `${body}}`);
   assert.equal(calls[1].init.body, `${body},"max_tokens":4096,"stream":false}`);
   // Values captured from the client before the search-uses change.
@@ -627,7 +627,7 @@ test('varias búsquedas amplían la herramienta y la reserva en proporción a lo
   const usage = { input_tokens: 40_000, output_tokens: 900, server_tool_use: { web_search_requests: 4 } };
   const { client, calls, ledger } = harness({ count: { input_tokens: 1000 }, response: completion({ usage }) });
   const result = await client.complete({ ...prompt, category: 'research', maxTokens: 12_000, webSearch: true, webSearchMaxUses: 4 });
-  assert.deepEqual(calls[0].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }]);
+  assert.deepEqual(calls[0].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4, blocked_domains: ['trustmrr.com','trustmmr.com'] }]);
   assert.deepEqual(calls[1].body.tools, calls[0].body.tools);
   // (ceil(1000 × 1.1) + 64) × (4 + 1) + 1M context tokens, 12000 output tokens and four searches.
   const expected = ((1164 * 5 + 1_000_000) * 2 + 12_000 * 10) / 1_000_000 + 4 * 0.01;
@@ -837,7 +837,7 @@ test('pause_turn con búsqueda web: devuelve el turno pausado, reserva y liquida
   assert.deepEqual(calls[3].body.messages, [...prompt.messages, { role: 'assistant', content: pausedTurn.content }]);
   assert.equal(calls[3].body.system, prompt.system);
   assert.deepEqual(calls[3].body.output_config, calls[1].body.output_config);
-  assert.deepEqual(calls[3].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }]);
+  assert.deepEqual(calls[3].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4, blocked_domains: ['trustmrr.com','trustmmr.com'] }]);
   assert.equal(calls[3].body.max_tokens, 200);
   assert.deepEqual(ledger.requests.map(request => [request.id, request.category, request.purpose]), [
     ['request-1', 'research', 'turno de prueba'], ['request-2', 'research', 'turno de prueba (continuación 1)'],
@@ -876,7 +876,7 @@ test('pause_turn que no termina: para tras el máximo de continuaciones con todo
   // A continuation can finish processing the tool results without charging any more searches.
   assert.deepEqual(calls[5].body.messages, [...prompt.messages,
     { role: 'assistant', content: [...pausedTurn.content, ...pausedTurn.content] }]);
-  assert.deepEqual(calls[5].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }]);
+  assert.deepEqual(calls[5].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4, blocked_domains: ['trustmrr.com','trustmmr.com'] }]);
   assert.equal(ledger.requests[2].maxUsd, estimateMaxCost({
     model: 'claude-sonnet-5-5', inputTokens: 1000, maxTokens: 200, webSearch: true, webSearchUses: 4, spentSearchUses: 4,
   }));

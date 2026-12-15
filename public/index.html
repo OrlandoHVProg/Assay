@@ -88,13 +88,15 @@
     <form id="settings-form" novalidate>
       <div class="dialog-heading"><h2 id="settings-title" tabindex="-1" autofocus>Configuración</h2><button type="button" class="icon-button" data-close-dialog="settings-dialog" aria-label="Cerrar configuración"><span data-icon="close"></span></button></div>
       <div id="settings-tabs" class="settings-tabs" role="tablist" aria-label="Configuración">
-        <button type="button" id="settings-tab-claude" role="tab" data-settings-pane="claude" aria-selected="true" aria-controls="settings-claude">Claude</button>
+        <button type="button" id="settings-tab-claude" role="tab" data-settings-pane="claude" aria-selected="true" aria-controls="settings-claude">IA</button>
         <button type="button" id="settings-tab-budget" role="tab" data-settings-pane="budget" aria-selected="false" aria-controls="settings-budget" tabindex="-1">Presupuesto</button>
         <button type="button" id="settings-tab-reddit" role="tab" data-settings-pane="reddit" aria-selected="false" aria-controls="settings-reddit" tabindex="-1">Reddit</button>
       </div>
       <div class="dialog-body">
       <section class="settings-section" id="settings-claude" role="tabpanel" aria-labelledby="settings-tab-claude" data-settings-pane="claude">
         <div class="settings-fields">
+          <p id="provider-info" class="field-help"></p>
+          <div id="anthropic-controls">
           <label class="form-label" for="api-key">Clave de API de Anthropic</label><input type="password" id="api-key" name="apiKey" autocomplete="new-password" spellcheck="false" aria-describedby="key-help">
           <p class="field-help" id="key-help">Se guarda en este equipo.</p>
           <div class="form-grid">
@@ -107,6 +109,7 @@
             <button type="button" class="button" id="load-models" disabled>Cargar modelos</button>
             <p class="field-help" id="models-status" role="status"></p>
           </div>
+          </div>
         </div>
       </section>
       <section class="settings-section" id="settings-budget" role="tabpanel" aria-labelledby="settings-tab-budget" data-settings-pane="budget" hidden>
@@ -114,11 +117,11 @@
           <label class="form-label" for="billing-mode">Renovación del ciclo</label>
           <select id="billing-mode" name="billingMode"><option value="monthly">Mensual</option><option value="fixed">Fechas fijas</option></select>
           <div class="billing-variants">
-          <div id="billing-monthly"><label class="form-label" for="billing-day">Día de renovación</label><input id="billing-day" type="number" name="billingDay" min="1" max="31" step="1" value="16" required aria-describedby="billing-help"><p class="field-help" id="billing-help">A las 00:00 UTC.</p></div>
+          <div id="billing-monthly"><label class="form-label" for="billing-day">Día de renovación</label><input id="billing-day" type="number" name="billingDay" min="1" max="31" step="1" value="1" required aria-describedby="billing-help"><p class="field-help" id="billing-help">A las 00:00 UTC.</p></div>
           <div class="form-grid" id="billing-fixed" hidden><div><label class="form-label" for="billing-start">Inicio del ciclo</label><input id="billing-start" type="date" name="billingCycleStart"></div><div><label class="form-label" for="billing-end">Fin del ciclo</label><input id="billing-end" type="date" name="billingCycleEnd"></div></div>
           </div>
-          <div class="form-grid allocation-grid"><div><label class="form-label" for="life-budget">Vida diaria <span>USD</span></label><input id="life-budget" type="number" min="0" step="0.01" name="life" value="55" required></div><div><label class="form-label" for="research-budget">Investigación <span>USD</span></label><input id="research-budget" type="number" min="0" step="0.01" name="research" value="20" required></div><div><label class="form-label" for="margin-budget">Prototipos y margen <span>USD</span></label><input id="margin-budget" type="number" min="0" step="0.01" name="margin" value="10" required></div></div>
-          <div class="budget-total"><span>Límite local del ciclo</span><strong id="settings-budget-total">85,00 USD</strong></div>
+          <div class="form-grid allocation-grid"><div><label class="form-label" for="life-budget">Vida diaria <span>USD</span></label><input id="life-budget" type="number" min="0" step="0.01" name="life" value="0" required></div><div><label class="form-label" for="research-budget">Investigación <span>USD</span></label><input id="research-budget" type="number" min="0" step="0.01" name="research" value="0" required></div><div><label class="form-label" for="margin-budget">Prototipos y margen <span>USD</span></label><input id="margin-budget" type="number" min="0" step="0.01" name="margin" value="0" required></div></div>
+          <div class="budget-total"><span>Límite local del ciclo</span><strong id="settings-budget-total">0,00 USD</strong></div>
           <p class="field-help" id="settings-budget-help" role="status"></p>
           <label class="checkbox-option"><input id="change-budget-limit" name="changeBudgetLimit" type="checkbox" aria-describedby="settings-budget-help"><span><strong>Cambiar el límite a la suma de las partidas</strong><small>Si lo dejas sin marcar, se conserva el límite actual.</small></span></label>
           <label class="checkbox-option"><input id="pilot-enabled" name="pilotEnabled" type="checkbox" checked><span><strong>Piloto</strong><small>5 USD o 24 h activas. Bloquea búsqueda e investigación.</small></span></label></div>

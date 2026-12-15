@@ -13,6 +13,7 @@ import { BudgetAdmissionError, BudgetLedger } from './budget.ts';
 import { OperationStore } from './operations.ts';
 import { SimulationEngine, SIMULATION_TICK_MS, SettledDecisionFormatError } from './simulation/engine.ts';
 import type { Opportunity, WorldState } from './simulation/types.ts';
+import { providerConfig, providerClient } from './providers.ts';
 import { ClaudeClient, ClaudeError, listAvailableModels, MODEL_PRICING } from './claude.ts';
 import { SOLUTION_CATALOG } from './catalog.ts';
 import { investigate, buildPrototype, buildResearchRequest, checkPrototype } from './research.ts';
@@ -52,7 +53,7 @@ import { COUNCIL_MENTORS } from './council.ts';
 import { DAILY_DECISION_SCHEMA, DAILY_DECISION_SYSTEM, DAILY_DECISION_TOKENS, dailyDecisionContext, parseDailyDecision } from './daily-decision.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-if (existsSync(join(ROOT, '.env'))) loadEnvFile(join(ROOT, '.env'));
+if (!process.env.NODE_TEST_CONTEXT && process.env.ASSAY_DEMO !== '1' && existsSync(join(ROOT, '.env'))) loadEnvFile(join(ROOT, '.env'));
 const BUILD_REVISION = (() => {
   if (process.env.ASSAY_BUILD_REVISION) return process.env.ASSAY_BUILD_REVISION;
   try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8', timeout: 1_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
@@ -61,6 +62,7 @@ const BUILD_REVISION = (() => {
 const MAX_BODY = 64000;
 const DEFAULT_SETTINGS = { lifeModel: 'claude-haiku-5-5', researchModel: 'claude-sonnet-5-5' };
 type Options = {
+  demo?: boolean; emptyBudget?: boolean; providerEnv?: NodeJS.ProcessEnv;
   dataDir?: string; tickEnabled?: boolean; now?: () => number; clientFactory?: (options: any) => any; fetchImpl?: typeof fetch;
   /** OpenCLI, for tests: where it is (null: not installed), what stands in for it and for the wait between two orders. */
   openCli?: { path?: string | null; exec?: OpenCliExec; sleep?: (milliseconds: number) => Promise<void> };
@@ -148,8 +150,9 @@ async function openApplication(options: Options, dataDir: string, releaseWriter:
     try { settings = { ...settings, ...JSON.parse(await readFile(settingsPath, 'utf8')) }; }
     catch { throw new Error('No se pudo leer la configuración local. Conserva una copia de data/settings.json antes de corregirla.'); }
   }
+  const fresh = !existsSync(join(dataDir, 'world.sqlite'));
   const storage = new Storage(join(dataDir, 'world.sqlite'));
-  try { return await initializeApplication(options, dataDir, releaseWriter, settingsPath, settings, storage, remote); }
+  try { return await initializeApplication({ ...options, emptyBudget: options.emptyBudget && fresh }, dataDir, releaseWriter, settingsPath, settings, storage, remote); }
   catch (error) { storage.close(); throw error; }
 }
 
@@ -167,6 +170,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     throw new Error(`No se pudo copiar la base antes de migrarla; no se ha cambiado nada. ${error instanceof Error ? error.message : ''}`.trim());
   }
   const ledger = new BudgetLedger(storage, { now: currentTime });
+  if (options.emptyBudget) ledger.configure({limitUsd:0, allocations:{life:0,research:0,margin:0},pilotEnabled:false});
   const existingModels = ledger.models();
   if (existingModels) Object.assign(settings, existingModels);
   ledger.recoverInterrupted();
@@ -213,11 +217,22 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     }
   });
   const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
-  const apiKey = () => settings.apiKey || process.env.ANTHROPIC_API_KEY || null;
+  const env = options.providerEnv ?? (options.demo ? {} : process.env);
+  const external = providerConfig(env);
+  const apiKey = () => options.demo ? null : settings.apiKey || env.ANTHROPIC_API_KEY || null;
+  const configured = () => external ? Boolean(external.credential || external.provider === 'ollama') : Boolean(apiKey());
+  const webReady = () => !options.demo && Boolean(apiKey()) && (external ? external.web : env.ASSAY_WEB_PROVIDER !== 'off');
+  const captureModel = () => external?.model || settings.lifeModel;
+  const providerState = () => ({
+    provider: external?.provider || 'anthropic', providerLabel: external?.label || 'Claude',
+    webReady: webReady(), demo: Boolean(options.demo),
+    model: captureModel(), lifeModel: captureModel(), researchModel: external?.model || settings.researchModel,
+    coverageModel: external?.model || DEFAULT_COVERAGE_MODEL,
+  });
   // The owner's own Reddit application, saved like the API key or given by the environment. Only ever handed to the Reddit source.
   const redditCredentials = () => ({
-    clientId: settings.redditClientId || process.env.REDDIT_CLIENT_ID || '',
-    clientSecret: settings.redditClientSecret || process.env.REDDIT_CLIENT_SECRET || '',
+    clientId: settings.redditClientId || env.REDDIT_CLIENT_ID || '',
+    clientSecret: settings.redditClientSecret || env.REDDIT_CLIENT_SECRET || '',
   });
   // OpenCLI searches Reddit inside the owner's Chrome. It is looked for where a global install leaves it, on every
   // question: installing it needs no restart. Credentials, when there are any, win.
@@ -234,7 +249,18 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   // Aborted when the server closes: the order OpenCLI is running is cut and no other is sent.
   const shutdown = new AbortController();
   const clientOptions = { getApiKey: apiKey, ledger, lifeModel: settings.lifeModel, researchModel: settings.researchModel, shutdownSignal: shutdown.signal };
-  const client = options.clientFactory ? options.clientFactory(clientOptions) : new ClaudeClient(clientOptions);
+  const native = new ClaudeClient({ ...clientOptions, getApiKey: () => webReady() || !external ? apiKey() : null });
+  const primary = external ? providerClient(external, ledger, fetchImpl, shutdown.signal, native) : native;
+  const guard = (input: Parameters<ClaudeClient['complete']>[0]) => {
+    if (options.demo) throw new Error('La demo funciona sin IA.');
+    if (input.webSearch && !webReady()) throw new Error('La búsqueda con citas requiere Anthropic. Revisa ASSAY_WEB_PROVIDER y ANTHROPIC_API_KEY.');
+    return input;
+  };
+  const client = options.clientFactory ? options.clientFactory(clientOptions) : {
+    setModels: (life:string,research:string) => primary.setModels(life,research),
+    complete: (input: Parameters<ClaudeClient['complete']>[0]) => primary.complete(guard(input)),
+    quote: (input: Parameters<ClaudeClient['quote']>[0]) => primary.quote(guard(input)),
+  };
   const startedAt = Date.now();
   const jobs = new Map<string, Promise<unknown>>();
   // Fast in-memory copy of the Stack Exchange cooldown. The connector also persists it between starts.
@@ -312,7 +338,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     return ledger.withOperation({ operationId: input.actionId, phase: 'simulation' },
       () => performResidentLearning(client, { ...input, action: { ...input.action, kind } }));
   });
-  if (engine.getState().mode === 'claude' && (!apiKey() || !(ledger.summary() as any).configured)) engine.control({ action: 'pause' });
+  if (engine.getState().mode === 'claude' && (!configured() || !(ledger.summary() as any).configured)) engine.control({ action: 'pause' });
 
   /** Only operations with a recorded subject can be attributed to an individual case. */
   function usageHistory(requests: ReturnType<typeof ledger.summary>['recentRequests']) {
@@ -339,8 +365,8 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       world: { ...world, opportunities: world.opportunities.map(opportunity => ({ ...opportunity, ...taskDetails(opportunity), caseVersion: caseVersion(opportunity), waitingCondition: waitingCondition(opportunity), research: visibleReport(opportunity), approved: isCurrentApproval(opportunity), eligibility: opportunityEligibility(opportunity, world.events),
         // Only what the panel needs to say what the street brought since the neighbourhood was asked; nothing else reads it.
         ...(opportunity.neighborhood && isRealSignal(opportunity) ? { signalCounts: streetCounts(opportunity) } : {}) })), solutionCatalog: SOLUTION_CATALOG, councilMentors: COUNCIL_MENTORS,
-        capabilities: { publicWebSearch: Boolean(apiKey()) && world.mode === 'claude', councilConsultation: Boolean(apiKey()) && world.mode === 'claude', externalAccess: 'read_only', installsApps: false, sendsExternalMessages: false } }, budget: { ...budget, recent: usageHistory(budget.recentRequests), uncertainReservations: ledger.uncertainReservations(), unconfirmedReleases: ledger.unconfirmedReleases() },
-      connection: { settingsRevision, configured: Boolean(apiKey()), redditConfigured: redditUnavailableReason(redditCredentials()) === null, redditVia: redditVia(), enabled: world.mode === 'claude', model: settings.lifeModel, lifeModel: settings.lifeModel, researchModel: settings.researchModel, coverageModel: DEFAULT_COVERAGE_MODEL, redditCheck: signals.lastRedditCheck(), billingConfigured: Boolean(budget.configured), pricing: MODEL_PRICING },
+        capabilities: { publicWebSearch: webReady() && world.mode === 'claude', councilConsultation: configured() && world.mode === 'claude', externalAccess: 'read_only', installsApps: false, sendsExternalMessages: false } }, budget: { ...budget, recent: usageHistory(budget.recentRequests), uncertainReservations: ledger.uncertainReservations(), unconfirmedReleases: ledger.unconfirmedReleases() },
+      connection: { settingsRevision, configured: configured(), ...providerState(), redditConfigured: redditUnavailableReason(redditCredentials()) === null, redditVia: redditVia(), enabled: world.mode === 'claude', redditCheck: signals.lastRedditCheck(), billingConfigured: Boolean(budget.configured), pricing: external ? {} : MODEL_PRICING },
       system: { version: '0.1.0', host: process.platform === 'darwin' ? 'Mac · local' : 'Servidor local', uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000), activeJobs: [...jobs.keys()], database: 'SQLite', simulated: true,
         effectiveSpeed: measureSpeed(world, currentTime()) },
     };
@@ -394,15 +420,14 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
           ...card, ...(view === 'opportunities' && 'clusterId' in card && card.clusterId ? { demand: data[card.clusterId] } : {}),
         })),
         ...(activity ? { solutionCatalog: SOLUTION_CATALOG, councilMentors: COUNCIL_MENTORS, capabilities: {
-          publicWebSearch: Boolean(apiKey()) && world.mode === 'claude',
+          publicWebSearch: webReady() && world.mode === 'claude',
         } } : {}),
       },
       budget: { ...cycle, ...(view === 'budget' || view === 'opportunities' ? { recent: view === 'budget' ? usageHistory(recentRequests) : recentRequests } : {}),
         ...(view === 'budget' ? { researchOutcomes: engine.project(state => researchOutcomes(state.opportunities)),
           uncertainReservations: ledger.uncertainReservations(), unconfirmedReleases: ledger.unconfirmedReleases() } : {}) },
-      connection: { settingsRevision, configured: Boolean(apiKey()), redditConfigured: redditUnavailableReason(redditCredentials()) === null,
-        redditVia: redditVia(), enabled: world.mode === 'claude', model: settings.lifeModel, lifeModel: settings.lifeModel,
-        researchModel: settings.researchModel, coverageModel: DEFAULT_COVERAGE_MODEL, redditCheck: panel.redditCheck, billingConfigured: Boolean(budget.configured), pricing: MODEL_PRICING },
+      connection: { settingsRevision, configured: configured(), ...providerState(), redditConfigured: redditUnavailableReason(redditCredentials()) === null,
+        redditVia: redditVia(), enabled: world.mode === 'claude', redditCheck: panel.redditCheck, billingConfigured: Boolean(budget.configured), pricing: external ? {} : MODEL_PRICING },
       system: { activeJobs: [...jobs.keys()], revision: `${startedAt}-${engine.revision}`,
         ...(view === 'signals' ? { lastSignalRun: signals.lastRunId() } : {}),
         ...(activity ? { effectiveSpeed } : {}) },
@@ -412,7 +437,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   function requireClaude(readBudget = () => ledger.summary()) {
     if (closed) throw new Error('El servidor se está cerrando.');
     recordActiveTime();
-    if (!apiKey()) throw new Error('Introduce tu clave de API en Configuración. Se guarda solo en este equipo.');
+    if (!configured()) throw new Error('Introduce tu clave de API en Configuración. Se guarda solo en este equipo.');
     const summary = readBudget();
     if (!summary.configured || !summary.cycleStart || !summary.cycleEnd) throw new Error('Configura las fechas del ciclo en Configuración.');
     if (currentTime() < Date.parse(summary.cycleStart) || currentTime() >= Date.parse(summary.cycleEnd)) throw new Error('El ciclo configurado no está vigente. Comprueba la renovación en Configuración.');
@@ -827,7 +852,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     return {
       cards, metrics,
       data: {
-        ...overview, runs, activity, sourceChecks, classificationPlan: signals.classificationPlan(settings.lifeModel),
+        ...overview, runs, activity, sourceChecks, classificationPlan: signals.classificationPlan(captureModel()),
         ...(metrics ? { nicheReport: metrics.report, channelSample } : {}),
         searchClock: { daily: searchClock('daily'), weekly: searchClock('weekly') },
         clusterStages: signals.clusterStages(id => cards.get(id) ?? null),
@@ -872,14 +897,14 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       running: jobs.has(SIGNALS_JOB), runningKind: jobs.has(SIGNALS_JOB) ? signalsJobKind : null,
       jobProgress, reclassificationProgress,
       // Credentials and OpenCLI availability can change while Assay is open.
-      sources: { app_store: free, hacker_news: free, web_scout: paid, reddit: redditAvailability(), stack_exchange: free,
+      sources: { app_store: free, hacker_news: free, web_scout: !webReady() && !reason ? {available:false,reason:'La búsqueda web necesita Anthropic.'} : paid, reddit: redditAvailability(), stack_exchange: free,
         github_issues: free, discourse: free, manual: free },
       discourseHosts: DISCOURSE_HOSTS,
       thresholds: { minIndependentSignals: MIN_INDEPENDENT_SIGNALS }, scheduleSources: scheduleSources(),
       scheduleLimits: scheduleLimits(budget.categories.research), manualOverlapCheck: true,
       captureBudget: { research: budget.categories.research, remainingUsd: budget.remainingUsd, webQueriesPerNiche: SOURCE_LIMITS.maxWebQueries,
         appsPerNiche: SOURCE_LIMITS.maxApps, appBacklog: BACKLOG_RUNS * DEFAULT_MAX_ITEMS_PER_NICHE },
-      claude: paid, maxAutoResearch: MAX_AUTO_RESEARCH,
+      claude: paid, maxAutoResearch: external && !webReady() ? 0 : MAX_AUTO_RESEARCH,
     };
   }
 
@@ -914,7 +939,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
    * needs. Read from the fichas as they are now, so whatever the owner did is never undone.
    */
   const screening: CardScreening = {
-    model: DEFAULT_COVERAGE_MODEL,
+    model: external?.model || DEFAULT_COVERAGE_MODEL,
     due(opportunityId, origins, priority) {
       const card = engine.getState().opportunities.find(item => item.id === opportunityId);
       if (!card || !isRealSignal(card)) return null;
@@ -1275,7 +1300,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   /** `scheduled` names the schedule that started the search; one started by the owner passes nothing. */
   async function startSignalsJob(request: SignalRunRequest, scheduled: false | 'daily' | 'weekly' = false) {
     requirePaidWork('signals');
-    const model = settings.lifeModel;
+    const model = captureModel();
     // Each paid call checks key, cycle, budget and pilot again; a refusal stops the run and keeps what is stored.
     // Repeating the daily search explicitly keeps both the capture cap and the research floor.
     const cap = scheduled ? SCHEDULE_RUN_CAP_USD : request.captureCapUsd;
@@ -1346,7 +1371,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     if (chosen && !includeInactive && ids.some(id => !signals.getNiche(id)?.enabled)) {
       throw new Error('Elige nichos activos o incluye los inactivos en la revisión completa.');
     }
-    const plan = signals.classificationPlan(settings.lifeModel);
+    const plan = signals.classificationPlan(captureModel());
     if ((scope === 'all' || body.planToken !== undefined) && body.planToken !== plan.token) {
       throw new Error('El plan de clasificación ha cambiado. Revisa las cantidades y confirma de nuevo.');
     }
@@ -1369,7 +1394,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     launchSignalsJob('reclassify', async () => {
       const summary = await runSignalReclassification(
         { store: signals, client: guardedClient, now: currentTime, upsertOpportunity: upsertSignalOpportunity, decidedCards, screening,
-          extractModel: settings.lifeModel, onProgress: progress => { reclassificationProgress = progress; } }, request);
+          extractModel: captureModel(), onProgress: progress => { reclassificationProgress = progress; } }, request);
       return signalOperationResult(summary);
     }, 'La reclasificación falló.');
   }
@@ -1407,7 +1432,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     launchSignalsJob('merge', async () => {
       const summary = await runSignalMerge(
         { store: signals, client: guardedClient, now: currentTime, upsertOpportunity: upsertSignalOpportunity, decidedCards, screening,
-          extractModel: settings.lifeModel, onProgress: publishSignalsProgress }, request);
+          extractModel: captureModel(), onProgress: publishSignalsProgress }, request);
       return signalOperationResult(summary);
     }, 'La unión de problemas falló.');
   }
@@ -1759,7 +1784,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     const panel = panelFrame();
     const speed = view === 'overview' || view === 'residents' || view === 'conversations'
       ? engine.project(world => measureSpeed(world, currentTime())) : null;
-    const runtime = JSON.stringify([settingsRevision, Boolean(apiKey()), redditVia(), [...jobs.keys()], speed]);
+    const runtime = JSON.stringify([settingsRevision, configured(), redditVia(), [...jobs.keys()], speed]);
     let saved = panel.states.get(view);
     if (saved?.runtime !== runtime) {
       saved = { runtime, packet: packet(compactSnapshot(view, panel, speed)) };
@@ -1830,6 +1855,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     if (body.settingsRevision !== undefined && body.settingsRevision !== settingsRevision)
       throw new Error('La configuración cambió mientras la editabas. Cierra y vuelve a abrir Configuración para revisar los ajustes actuales.');
 
+    if (external && (body.apiKey || body.lifeModel || body.researchModel)) throw new Error('Configura el proveedor seleccionado en .env.');
     const lifeModel = body.lifeModel ?? settings.lifeModel;
     const researchModel = body.researchModel ?? settings.researchModel;
     if (!Object.hasOwn(MODEL_PRICING, lifeModel) || !Object.hasOwn(MODEL_PRICING, researchModel)) throw new Error('Selecciona un modelo con tarifas registradas.');
@@ -1903,6 +1929,9 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       if (!validRequest(request)) return json(response, 403, { error: 'Solo se permiten peticiones desde el panel local.' });
       const url = new URL(request.url || '/', `http://${request.headers.host}`);
       const pathname = decodeURIComponent(url.pathname);
+      if (options.demo && request.method !== 'GET' && request.method !== 'HEAD'
+        && !/^\/api\/opportunities\/[a-zA-Z0-9_-]+\/(business|hypotheses|contrast|finding)$/.test(pathname))
+        return json(response, 403, {error:'Demo sin conexión. Puedes editar hipótesis y evaluar el negocio.'});
       if (pathname === '/api/state' && request.method === 'GET') {
         const view = url.searchParams.get('view') as PanelView;
         return PANEL_VIEWS.includes(view) ? stateResponse(request, response, view) : json(response, 200, snapshot());
@@ -1969,6 +1998,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       }
       if (pathname === '/api/settings/models' && request.method === 'POST') {
         const body = await readJson(request);
+        if (external) throw new Error('Este proveedor se configura en .env.');
         const candidate: unknown = body.apiKey;
         if (candidate !== undefined && (typeof candidate !== 'string' || candidate.length > 4096)) throw new Error('La clave de API no tiene un formato válido.');
         const key = candidate?.trim() || apiKey()?.trim();
@@ -2261,10 +2291,10 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const app = await createApplication();
+  const app = await createApplication({emptyBudget:true});
   const address = await app.listen(Number(process.env.PORT || 4317));
   const elsewhere = allowedOrigins(process.env.ASSAY_ALLOWED_ORIGINS).map(item => item.origin);
-  console.log(`Assay\n${address}${elsewhere.length ? `\nTambién desde: ${elsewhere.join(', ')}` : ''}\nModo local disponible. Configura Claude y tu ciclo de créditos desde Configuración para activar la IA.`);
+  console.log(`Assay\n${address}${elsewhere.length ? `\nTambién desde: ${elsewhere.join(', ')}` : ''}\nModo local disponible. Elige proveedor y presupuesto en Configuración para activar la IA.`);
   let shuttingDown = false;
   const shutdown = async () => { if (shuttingDown) return; shuttingDown = true; await app.close(); process.exit(0); };
   process.on('SIGINT', shutdown);

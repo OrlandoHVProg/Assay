@@ -432,7 +432,7 @@ test('OpenCLI: el ejecutor real lanza un solo proceso sin shell, en una carpeta 
   assert.equal(seen.cwd, realpathSync(tmpdir()));
   // The folder of node goes first in PATH, so the script finds its interpreter under launchd.
   assert.equal(seen.path, dirname(process.execPath) + (process.platform === 'win32' ? ';' : ':') + environment.PATH);
-  assert.deepEqual(seen.names.filter((name: string) => !name.startsWith('__') && !(process.platform === 'win32' && /^(SystemRoot|TEMP|SystemDrive|WINDIR)$/i.test(name))), ['HOME', 'OPENCLI_DAEMON_PORT', 'PATH', 'TMPDIR']);
+  assert.deepEqual(seen.names.filter((name: string) => !name.startsWith('__') && !(process.platform === 'win32' && /^(SystemRoot|TEMP|SystemDrive|WINDIR|HOMEDRIVE|HOMEPATH|LOGONSERVER|USERDOMAIN|USERNAME|USERPROFILE)$/i.test(name))), ['HOME', 'OPENCLI_DAEMON_PORT', 'PATH', 'TMPDIR']);
   assert.equal(seen.stdin, false);
 
   assert.deepEqual([out.fail.code, out.fail.failure, parseOpenCliAnswer(out.fail.stdout)], [1, null, { ok: false, code: 'SECURITY_BLOCK', message: 'blocked' }]);

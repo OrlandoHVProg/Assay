@@ -725,7 +725,7 @@ export class ClaudeClient {
     }
     const webSearch = input.webSearch === true;
     const webSearchUses = input.webSearchMaxUses ?? 1;
-    if (webSearch) request.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: webSearchUses }];
+    if (webSearch) request.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: webSearchUses, blocked_domains: ['trustmrr.com','trustmmr.com'] }];
     const maxTokens = input.maxTokens;
     const category = input.category;
     const purpose = input.purpose;

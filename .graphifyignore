@@ -1,0 +1,6 @@
+# graphify: que el grafo sea un mapa de NUESTRO código.
+# Three.js va copiado en public/vendor/ y taparía el grafo.
+**/vendor/
+*.min.js
+# Datos de impeccable (capturas y tokens), no son código.
+.impeccable/

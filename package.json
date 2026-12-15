@@ -17,11 +17,13 @@
     "background:uninstall": "node scripts/background.mjs uninstall",
     "background:status": "node scripts/background.mjs status",
     "backup": "node --disable-warning=ExperimentalWarning scripts/backup.mjs",
-    "report:niches": "node scripts/niche-report.mjs"
+    "report:niches": "node scripts/niche-report.mjs",
+    "demo": "node --disable-warning=ExperimentalWarning scripts/demo.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
     "playwright": "1.62.1",
     "typescript": "7.0.2"
-  }
+  },
+  "license": "AGPL-3.0-only"
 }
