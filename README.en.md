@@ -115,6 +115,7 @@ A score of 73/100 with 30% coverage means that 70% of the weight is still unasse
 
 | Goal | Read |
 | --- | --- |
+| See what changed | [Changelog](CHANGELOG.md#english) · [Latest release on GitHub](https://github.com/OrlandoHVProg/Assay/releases/latest) |
 | Evaluate a proposal from start to finish | [First case](docs/first-case.md) · [Business scoring](docs/english.md#business-viability) |
 | Choose a language and control costs | [Language](docs/english.md#language) · [Providers](docs/english.md#providers-and-costs) |
 | Update, back up data and run Chromium | [Local operation](docs/english.md#local-operation) · [Troubleshooting](docs/english.md#troubleshooting) |

@@ -566,6 +566,21 @@ test('la revisión vuelve a comprobar encargos al entrar en la cola de mutacione
   assert.equal(app.engine.getState().opportunities.find(item => item.id === 'queued-review')!.reviewHistory, undefined);
 });
 
+test('salud, estado completo y estado compacto indican la versión del paquete instalado', async t => {
+  const { request } = await fixture(t);
+  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'));
+  assert.match(version, /^\d+\.\d+\.\d+/);
+  assert.equal(lock.version, version);
+  assert.equal(lock.packages[''].version, version);
+  const health = await (await request('/api/health')).json();
+  assert.equal(health.version, version);
+  for (const path of ['/api/state', '/api/state?view=budget']) {
+    const state = await (await request(path)).json();
+    assert.equal(state.system.version, version, path);
+  }
+});
+
 test('sirve una comunidad real persistida, con gasto cero y configuración pendiente', async t => {
   const { request } = await fixture(t);
   const response = await request('/api/state');

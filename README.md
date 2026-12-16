@@ -113,6 +113,7 @@ Una puntuación de 73/100 con un 30 % de cobertura deja un 70 % del peso sin eva
 
 | Quiero… | Leer |
 | --- | --- |
+| Ver qué ha cambiado | [Novedades](CHANGELOG.md#español) · [Última versión en GitHub](https://github.com/OrlandoHVProg/Assay/releases/latest) |
 | Evaluar una propuesta de principio a fin | [Primer caso](docs/primer-caso.md) · [Puntuación comercial](docs/guia.md#viabilidad-comercial) |
 | Elegir idioma y controlar el gasto | [Idioma y consultas](docs/guia.md#idioma) · [Proveedores](docs/guia.md#proveedores-y-gastos) |
 | Actualizar, guardar mis datos y probar Chromium | [Operación local](docs/guia.md#operación-local) · [Resolución de problemas](docs/guia.md#problemas-frecuentes) |

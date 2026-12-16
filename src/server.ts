@@ -1,3 +1,4 @@
+import packageInfo from '../package.json' with { type: 'json' };
 import { outputLanguage, systemForLanguage } from './language.ts';
 import { ENGLISH_NICHES } from './signals/english-niches.ts';
 import { createServer } from 'node:http';
@@ -379,7 +380,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
         ...(opportunity.neighborhood && isRealSignal(opportunity) ? { signalCounts: streetCounts(opportunity) } : {}) })), solutionCatalog: SOLUTION_CATALOG, councilMentors: COUNCIL_MENTORS,
         capabilities: { publicWebSearch: webReady() && world.mode === 'claude', councilConsultation: configured() && world.mode === 'claude', externalAccess: 'read_only', installsApps: false, sendsExternalMessages: false } }, budget: { ...budget, recent: usageHistory(budget.recentRequests), uncertainReservations: ledger.uncertainReservations(), unconfirmedReleases: ledger.unconfirmedReleases() },
       connection: { settingsRevision, configured: configured(), ...providerState(), redditConfigured: redditUnavailableReason(redditCredentials()) === null, redditVia: redditVia(), enabled: world.mode === 'claude', redditCheck: signals.lastRedditCheck(), billingConfigured: Boolean(budget.configured), pricing: external ? {} : MODEL_PRICING },
-      system: { version: '0.1.0', host: process.platform === 'darwin' ? 'Mac · local' : 'Servidor local', uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000), activeJobs: [...jobs.keys()], database: 'SQLite', simulated: true,
+      system: { version: packageInfo.version, host: process.platform === 'darwin' ? 'Mac · local' : 'Servidor local', uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000), activeJobs: [...jobs.keys()], database: 'SQLite', simulated: true,
         effectiveSpeed: measureSpeed(world, currentTime()) },
     };
   }
@@ -440,7 +441,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
           uncertainReservations: ledger.uncertainReservations(), unconfirmedReleases: ledger.unconfirmedReleases() } : {}) },
       connection: { settingsRevision, configured: configured(), ...providerState(), redditConfigured: redditUnavailableReason(redditCredentials()) === null,
         redditVia: redditVia(), enabled: world.mode === 'claude', redditCheck: panel.redditCheck, billingConfigured: Boolean(budget.configured), pricing: external ? {} : MODEL_PRICING },
-      system: { activeJobs: [...jobs.keys()], revision: `${startedAt}-${engine.revision}`,
+      system: { version: packageInfo.version, activeJobs: [...jobs.keys()], revision: `${startedAt}-${engine.revision}`,
         ...(view === 'signals' ? { lastSignalRun: signals.lastRunId() } : {}),
         ...(activity ? { effectiveSpeed } : {}) },
     };
@@ -2015,7 +2016,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
         }));
       }
       if (pathname === '/api/health' && request.method === 'GET') {
-        return json(response, 200, { ok: true, version: '0.1.0', buildRevision: BUILD_REVISION, startedAt, daily: searchClock('daily'), weekly: searchClock('weekly') });
+        return json(response, 200, { ok: true, version: packageInfo.version, buildRevision: BUILD_REVISION, startedAt, daily: searchClock('daily'), weekly: searchClock('weekly') });
       }
       if (pathname.startsWith('/api/residents/') && request.method === 'GET') {
         const id = pathname.split('/').at(-1);
