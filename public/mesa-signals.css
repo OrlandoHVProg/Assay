@@ -222,6 +222,12 @@
 }
 .signals-intake .run-billing { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); color: var(--ocre-700); font-size: var(--t-2); }
 .signals-intake .run-billing a { display: inline-flex; align-items: center; min-height: 36px; }
+.run-coverage { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-5); min-width: 0; }
+.run-coverage p { margin: 0; color: var(--tinta-2); font-size: var(--t-2); line-height: 1.55; font-variant-numeric: tabular-nums; }
+.run-coverage .dots { display: flex; align-items: baseline; flex-wrap: wrap; }
+.run-coverage .is-partial strong, .run-coverage .run-holds strong { color: var(--ocre-700); }
+.run-coverage .run-holds { flex-basis: 100%; overflow-wrap: anywhere; }
+.run-coverage .run-holds a { display: inline-flex; min-height: 36px; align-items: center; }
 .signals-intake .run-pending { margin: 0; font-size: var(--t-2); }
 
 .signals-intake .run-confirm,

@@ -8,6 +8,7 @@ type Models = { lifeModel: string; researchModel: string };
 export type OperationPhase = 'capture' | 'auto_research' | 'manual' | 'simulation';
 export type OperationAccounting = {
   operationId: string;
+  nicheId?: string;
   groupId?: string;
   phase: OperationPhase;
   capUsd?: number;
@@ -260,12 +261,14 @@ export class BudgetLedger {
       if (!columns.has('operation_id')) storage.db.exec('ALTER TABLE budget_requests ADD COLUMN operation_id TEXT');
       if (!columns.has('operation_group')) storage.db.exec('ALTER TABLE budget_requests ADD COLUMN operation_group TEXT');
       if (!columns.has('operation_phase')) storage.db.exec('ALTER TABLE budget_requests ADD COLUMN operation_phase TEXT');
+      if (!columns.has('capture_niche')) storage.db.exec('ALTER TABLE budget_requests ADD COLUMN capture_niche TEXT');
       if (!columns.has('dispatch_state')) storage.db.exec("ALTER TABLE budget_requests ADD COLUMN dispatch_state TEXT NOT NULL DEFAULT 'unknown'");
       storage.db.exec(`
         UPDATE budget_requests SET charged_cycle_key = cycle_key WHERE status = 'settled' AND charged_cycle_key IS NULL;
         CREATE INDEX IF NOT EXISTS budget_requests_charge_cycle ON budget_requests(charged_cycle_key, status);
         CREATE INDEX IF NOT EXISTS budget_requests_operation ON budget_requests(operation_id);
         CREATE INDEX IF NOT EXISTS budget_requests_group_phase ON budget_requests(operation_group, operation_phase);
+        CREATE INDEX IF NOT EXISTS budget_capture_pending ON budget_requests(status) WHERE operation_phase = 'capture' AND status <> 'settled';
       `);
     });
   }
@@ -390,6 +393,35 @@ export class BudgetLedger {
     return this.operation.run(scope, operation);
   }
 
+  withCaptureNiche<T>(nicheId: string, operation: () => T): T {
+    const scope = this.operation.getStore();
+    if (!scope || scope.phase !== 'capture') throw new Error('Falta el encargo de captación.');
+    return this.withOperation({ ...scope, nicheId }, operation);
+  }
+
+  /** A crash can land between settling a response and saving its results. */
+  captureStarted(group: string, nicheId: string): boolean {
+    return !!this.storage.db.prepare(`SELECT 1 FROM budget_requests WHERE operation_group = ? AND operation_phase = 'capture'
+      AND capture_niche = ? AND (status <> 'released' OR usage_json IS NOT NULL) LIMIT 1`).get(group, nicheId);
+  }
+
+  /** A manual release frees budget but is not a verified zero charge. Older
+   * reservations only recorded the niche name in the first-party purpose. */
+  unresolvedCaptures(niches: readonly {id: string; name: string}[]): Set<string> {
+    const blocked = new Set<string>();
+    for (const row of this.storage.db.prepare(`SELECT capture_niche, purpose FROM budget_requests
+      WHERE operation_phase = 'capture' AND status <> 'settled' AND ((status = 'reserved' AND
+        NOT EXISTS (SELECT 1 FROM assay_operations o WHERE o.id=operation_id AND o.status='running'))
+        OR (status = 'released' AND json_valid(usage_json)
+        AND json_extract(usage_json, '$.observerRelease.reconciliationStatus') = 'unconfirmed'))`).all()) {
+      if (row.capture_niche) blocked.add(String(row.capture_niche));
+      else for (const niche of niches) {
+        if (String(row.purpose).endsWith('(' + niche.name.slice(0, 80) + ')')) blocked.add(niche.id);
+      }
+    }
+    return blocked;
+  }
+
   /** Consumption and outstanding holds for one job, or for every job of a scheduled pass. */
   operationCost(id: string) {
     const rows = this.storage.db.prepare(`
@@ -469,7 +501,9 @@ export class BudgetLedger {
         }
         if (scope.capUsd !== undefined) {
           const used = this.storage.db.prepare(`
-            SELECT COALESCE(SUM(CASE status WHEN 'reserved' THEN max_micro WHEN 'settled' THEN actual_micro ELSE 0 END), 0) AS total
+            SELECT COALESCE(SUM(CASE WHEN status = 'reserved' THEN max_micro WHEN status = 'settled' THEN actual_micro
+              WHEN status = 'released' AND json_valid(usage_json) AND json_extract(usage_json, '$.observerRelease.reconciliationStatus') = 'unconfirmed'
+              THEN max_micro ELSE 0 END), 0) AS total
             FROM budget_requests WHERE operation_group = ? AND operation_phase = ?
           `).get(group, scope.phase) as { total: number };
           if (maximum > amount(scope.capUsd, 'Tope de la ejecución', false) - used.total) {
@@ -494,12 +528,12 @@ export class BudgetLedger {
       this.storage.db.prepare(`
         INSERT INTO budget_requests
         (id, category, max_micro, actual_micro, model, purpose, usage_json, status, cycle_key, cycle_start, cycle_end, created_at, is_pilot,
-          operation_id, operation_group, operation_phase, dispatch_state)
-        VALUES (?, ?, ?, NULL, ?, ?, NULL, 'reserved', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          operation_id, operation_group, operation_phase, dispatch_state, capture_niche)
+        VALUES (?, ?, ?, NULL, ?, ?, NULL, 'reserved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(input.id, input.category, maximum, input.model, input.purpose, config.cycle_key,
         config.cycle_start, config.cycle_end, new Date(now).toISOString(), isPilot ? 1 : 0,
         scope?.operationId ?? null, scope?.groupId ?? scope?.operationId ?? null, scope?.phase ?? null,
-        input.trackDispatch ? 'prepared' : 'unknown');
+        input.trackDispatch ? 'prepared' : 'unknown', scope?.nicheId ?? null);
     });
   }
 

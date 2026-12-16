@@ -47,6 +47,17 @@ for(const [name,payload] of Object.entries({
   gemini:{usageMetadata:{promptTokenCount:130,totalTokenCount:140},candidates:[{finishReason:'STOP',content:{parts:[{text:'{}'}]}}]},
   ollama:{done:true,message:{content:'{}'}},
 })){
+  test(name+' reintenta antes de conectar y mantiene una sola liquidación',async()=>{
+    let attempts=0;
+    const {events,calls,client}=setup(name,()=>{
+      if(++attempts===1)throw new TypeError('fetch failed',{cause:Object.assign(new Error(),{code:'UND_ERR_CONNECT_TIMEOUT'})});
+      return Response.json(payload);
+    });
+    await client.complete(request);
+    assert.equal(calls.length,2);
+    assert.deepEqual(calls[0].body,calls[1].body);
+    assert.deepEqual(events.map(event=>event[0]),name==='ollama'?[]:['reserve','markDispatched','settle']);
+  });
   test(name+' usa su propio transporte, contabiliza consumo y nunca inventa citas',async()=>{
     const {events,calls,client}=setup(name,()=>Response.json(payload));
     const quote=await client.quote(request);

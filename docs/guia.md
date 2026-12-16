@@ -20,6 +20,14 @@ Una investigación con cita decisiva permite comparar una tarea concreta con una
 
 En los informes nuevos sobre señales reales, la saturación queda sin determinar si hay menos de dos páginas citadas. Dos fragmentos de una misma página cuentan una vez. Aunque haya más páginas, revisa si son independientes y si realmente comparan el mercado. La estimación de la IA no demuestra demanda.
 
+## Búsquedas interrumpidas
+
+En **Señales** puedes ver cuántos nichos ha procesado cada búsqueda programada y a qué hora puede continuar. **Analizar** aparece cuando hay entradas pendientes en los nichos seleccionados. Una búsqueda puede quedar incompleta aunque la cola de entradas esté vacía.
+
+Si la conexión falla antes del envío al modelo, Assay lo intenta una vez más con la misma reserva. Si se corta después de un posible envío, el nicho queda en pausa. En **Consumo**, contrasta la petición con el proveedor y registra el importe verificado, incluido un cero si confirma que no hubo cargo. Liberar el saldo por sí solo deja el cargo sin confirmar.
+
+La diaria y la semanal guardan el avance en este equipo. Tras una interrupción recuperable esperan 5, 15 y 60 minutos entre intentos sucesivos. El servidor debe estar activo y libre. Las continuaciones comparten el tope de captación de 1 USD y respetan la reserva de investigación. Omiten los nichos terminados y aquellos cuyo trabajo podría cobrarse dos veces. Si cambias las fuentes, se cancela la continuación anterior. **Repetir diaria** inicia una búsqueda nueva con su propio tope.
+
 ## Viabilidad comercial
 
 Evalúa la oportunidad completa o una tarea en **Idea**. Las notas van de 0 a 5 y son más favorables cuanto mayores sean. Asigna razón, fuente y confianza a cada nota. Los pesos iniciales son 20 para gravedad, 20 para pago, 15 para ventaja, 15 para distribución, 15 para rentabilidad, 10 para viabilidad en solitario y 5 para control del riesgo. Puedes cambiarlos. Cero de peso excluye un criterio.

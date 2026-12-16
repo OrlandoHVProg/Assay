@@ -63,6 +63,8 @@ export type PipelineDeps = {
   screening?: CardScreening;
   scoutModel?: string; extractModel?: string;
   onProgress?: (progress: SignalJobProgress) => void;
+  onNiche?: (id: string, step: 'start' | 'done' | 'failed' | 'sync') => void;
+  onStop?: (error: unknown) => void;
   /** The owner's Reddit application credentials, read once per run. With them Reddit is searched through its API. */
   redditCredentials?: () => RedditCredentials | null;
   /**
@@ -186,6 +188,7 @@ const RECOVERABLE_CODES: readonly string[] = Object.freeze([
   'invalid_input', 'invalid_output_schema', 'unsupported_tool', 'unsupported_output_schema',
 ]);
 const STOP_REASONS: Readonly<Record<string, string>> = Object.freeze({
+  not_sent: 'no se pudo conectar con el modelo y la petición no se envió',
   missing_api_key: 'falta la clave de API de Claude',
   preflight_failed: 'falló la comprobación previa de Claude; no se envió ninguna petición de pago',
   reservation_exceeded: 'el consumo de Claude superó su reserva; el coste real quedó registrado',
@@ -768,6 +771,7 @@ export async function runSignalPipeline(deps: PipelineDeps, options: PipelineOpt
     const closing = { total: ready.length, completed: 0 };
     let told = false;
     for (const niche of ready) {
+      deps.onNiche?.(niche.id, 'sync');
       publishProgress('sync', { closing });
       let synced = false;
       if (fresh.has(niche.id) && !halted() && !uniting.halted()) {
@@ -850,12 +854,14 @@ export async function runSignalPipeline(deps: PipelineDeps, options: PipelineOpt
     for (const niche of selected) {
       if (halted()) break;
       summary.niches.push(niche.id);
+      deps.onNiche?.(niche.id, 'start');
       try {
         if (await processNiche(niche)) { ready.push(niche); nichesCompleted++; }
       } catch (error) {
         failedNiches++;
         if (!halted()) problem(`[${niche.name}] ${describe(error)}.`);
       }
+      if (!halted()) deps.onNiche?.(niche.id, ready.at(-1) === niche ? 'done' : 'failed');
     }
     if (rotationKey && summary.niches.length) {
       const advanced = summary.niches.length < selected.length ? summary.niches.length : 1;
@@ -863,6 +869,8 @@ export async function runSignalPipeline(deps: PipelineDeps, options: PipelineOpt
     }
     // A provider cooldown that prevented every request leaves the priority with the same niche.
     if (nextStackNiche && stackExchange.requests > 0) store.setSetting(STACK_NEXT_NICHE_SETTING, nextStackNiche.id);
+    const interruption = halted();
+    if (interruption) deps.onStop?.(interruption.error);
     await closeNiches(ready);
     if (!selected.length || (failedNiches === selected.length && !halted())) summary.status = 'failed';
   } catch (error) {

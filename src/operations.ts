@@ -54,6 +54,7 @@ export class OperationStore {
       CREATE INDEX IF NOT EXISTS assay_operations_history ON assay_operations(trigger, kind, started_at);
       CREATE INDEX IF NOT EXISTS assay_operations_status ON assay_operations(status);
       CREATE INDEX IF NOT EXISTS assay_operations_subject ON assay_operations(subject_id);
+      CREATE INDEX IF NOT EXISTS assay_operations_run ON assay_operations(run_id);
     `);
   }
 

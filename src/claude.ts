@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
+import { NotSentError, sendModelRequest } from './retry.ts';
 
 export type SpendCategory = 'life' | 'research' | 'margin';
 
@@ -905,13 +906,18 @@ export class ClaudeClient {
       return new ClaudeError('uncertain_charge', message, { reservationId: id, status: httpStatus, ...prior });
     };
     let response: Response;
+    const deadline = AbortSignal.timeout(call.structured ? this.structuredTimeoutMs
+      : this.timeoutMs + (webSearch && webSearchUses > 1 ? this.searchStepMs * webSearchUses : 0));
     try {
-      response = await this.fetchImpl('https://api.anthropic.com/v1/messages', {
+      response = await sendModelRequest(() => this.fetchImpl('https://api.anthropic.com/v1/messages', {
         method: 'POST', headers, body: JSON.stringify({ ...request, max_tokens: maxTokens, stream: false }),
-        redirect: 'error', signal: AbortSignal.timeout(call.structured ? this.structuredTimeoutMs
-          : this.timeoutMs + (webSearch && webSearchUses > 1 ? this.searchStepMs * webSearchUses : 0)),
-      });
-    } catch {
+        redirect: 'error', signal: deadline,
+      }), deadline, this.shutdownSignal);
+    } catch (error) {
+      if (error instanceof NotSentError) {
+        this.ledger.release(id);
+        throw new ClaudeError('not_sent', 'No se pudo conectar. La petición no se envió.', { reservationId: id, ...prior });
+      }
       throw uncertain('connection_error', 'Claude connection failed; the cost reservation remains pending for reconciliation.');
     }
     httpStatus = response.status;

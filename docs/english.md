@@ -20,6 +20,14 @@ A decisive citation lets you compare a specific task with an existing product. A
 
 New reports on real signals leave market saturation undetermined when fewer than two pages are cited. Two excerpts from one page count once. Even with more pages, check whether the sources are independent and actually compare the market. The AI estimate cannot establish demand.
 
+## Interrupted searches
+
+**Signals** shows how many niches each scheduled search processed and when it can continue. **Analyze** appears when the selected niches have entries waiting for analysis. A search can be incomplete even when that queue is empty.
+
+If a connection fails before the model request is sent, Assay tries once more using the same reservation. If the provider might have received the request, Assay pauses that niche. In **Usage**, check the request against the provider's records and enter the verified amount, including zero if the provider confirms there was no charge. Releasing the funds alone leaves the charge unconfirmed.
+
+Daily and weekly searches save progress locally. After a recoverable interruption, Assay waits 5, 15 and 60 minutes between successive attempts. The server must be running and available. Continuations share the same USD 1 capture limit and preserve the research reserve. They skip completed niches and work that could be billed twice. Changing sources cancels the previous continuation. **Repeat daily search** starts a new search with its own limit.
+
 ## Business viability
 
 Evaluate the whole opportunity or a single task in **Idea**. Rate each factor from 0 to 5. Higher is more favorable. Supply reasoning, evidence and confidence. The initial weights are 20 for severity, 20 for willingness to pay, 15 for advantage, 15 for distribution, 15 for profitability, 10 for solo feasibility and 5 for risk control. Set a weight to zero to exclude it.

@@ -1,5 +1,6 @@
 import { groundedSearch, searchEndpoint, SEARCH_BYTES } from './web-search.ts';
 import { randomUUID } from 'node:crypto';
+import { NotSentError, sendModelRequest } from './retry.ts';
 import { ClaudeError, ClaudePreflightError } from './claude.ts';
 import type { ClaudeClient, CompleteInput, CompleteResult, Ledger } from './claude.ts';
 
@@ -136,8 +137,14 @@ export function providerClient(config:Config, ledger:Ledger, transport:typeof fe
       return new ClaudeError('uncertain_charge','Consumo sin confirmar. Revisa la reserva en Consumo antes de repetir.',{reservationId:id,status});
     };
     let response:Response;
-    try { response=await transport(url,{method:'POST',headers,body:payload,signal,redirect:'error'}); }
-    catch {throw uncertain('connection_error');}
+    try { response=await sendModelRequest(()=>transport(url,{method:'POST',headers,body:payload,signal,redirect:'error'}),signal); }
+    catch (error) {
+      if (error instanceof NotSentError) {
+        if (maxUsd) ledger.release(id);
+        throw new ClaudeError('not_sent','No se pudo conectar. La petición no se envió.');
+      }
+      throw uncertain('connection_error');
+    }
     status=response.status;
     if(!response.ok){
       if(![400,401,403,404,413,422,429].includes(status))throw uncertain('http_error');

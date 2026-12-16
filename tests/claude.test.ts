@@ -1007,3 +1007,31 @@ test('solo las fechas explícitas de publicación viajan con una cita web', asyn
   const result=await client.complete({...prompt,category:'research',webSearch:true,webSearchMaxUses:2});
   assert.deepEqual(result.citations.map(item=>item.publishedAt),[Date.parse('2025-03-26'),undefined,undefined,undefined]);
 });
+
+test('un fallo de conexión previo al envío reutiliza la misma reserva y solo liquida una vez', async () => {
+  const refused = new TypeError('fetch failed', { cause: Object.assign(new Error(), {code:'ECONNREFUSED'}) });
+  let attempts = 0;
+  const {client, ledger, calls} = harness({ beforePaid: () => { if (!attempts++) throw refused; } });
+  await client.complete(prompt);
+  assert.deepEqual(ledger.events, ['count','reserve','paid','paid','settle']);
+  assert.deepEqual(calls[1].body, calls[2].body);
+  assert.equal(ledger.requests.length, 1);
+  assert.equal(ledger.settlements.length, 1);
+});
+
+test('solo libera si ambos intentos quedaron sin enviar y conserva la reserva ante un corte ambiguo', async () => {
+  const dns = new TypeError('fetch failed', { cause: Object.assign(new Error(), {code:'EAI_AGAIN'}) });
+  const reset = new TypeError('fetch failed', { cause: Object.assign(new Error(), {code:'ECONNRESET'}) });
+  for (const [last, code] of [[dns,'not_sent'], [reset,'uncertain_charge']] as const) {
+    let calls = 0;
+    const { client, ledger } = harness({beforePaid: () => {throw ++calls === 1 ? dns : last;}});
+    await assert.rejects(client.complete(prompt), { code });
+    assert.equal(calls, 2);
+    assert.equal(ledger.requests.length, 1);
+    assert.equal(ledger.states.get('request-test'), last === dns ? 'released' : 'reserved');
+    assert.equal(ledger.settlements.length, 0);
+  }
+  const { client, ledger } = harness({ paidError: reset });
+  await assert.rejects(client.complete(prompt), {code:'uncertain_charge'});
+  assert.deepEqual(ledger.events,['count','reserve','paid','receipt']);
+});

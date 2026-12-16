@@ -2941,3 +2941,17 @@ test('el panel ajusta solo el recuento de una leyenda antigua de la misma muestr
   assert.deepEqual(card.limitations,limits);
   assert.match(view.renderSignalEvidence(card, {problem:{signalCount:48, independentOrigins:31}}), /45 citas de 45 orígenes/);
 });
+
+test('Señales muestra cobertura y próxima continuación sin abrir el historial y excluye cargos inciertos',()=>{
+  const now=Date.UTC(2026,11,1,16);
+  const data=signalsData({schedule:'daily',heldNiches:['turnos'],pendingByNiche:{turnos:8},pendingItems:8,
+    searchClock:{daily:{enabled:true,nextAt:now+86400000,coverage:{state:'waiting',completed:4,total:34,pending:29,resumeAt:now+300000}}}});
+  const html=view.renderRunPanel(data,{now});
+  assert.match(html,/4 de 34 nichos completados/);
+  assert.match(html,/29 por retomar/);
+  assert.match(html,/Se reanuda a partir del 1 dic, 17:05/);
+  assert.match(html,/En pausa por consumo sin confirmar.*Turnos.*href="#budget"/s);
+  assert.doesNotMatch(html,/data-action="signals-analyze"/);
+  assert.deepEqual(view.runPlan(data).selectedNicheIds,['autonomos']);
+  assert.equal(data.nextDailyAt,now+300000);
+});

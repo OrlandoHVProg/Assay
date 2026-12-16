@@ -26,6 +26,8 @@ import { runLab } from './lab.ts';
 import { askNeighborhood, neighborhoodEvent } from './neighborhood.ts';
 import type { NeighborhoodContext } from './neighborhood.ts';
 import { SignalStore } from './signals/store.ts';
+import { canContinue, newPass, ScheduledSearches, type Pass, type Schedule } from './signals/schedule.ts';
+import { readSource } from './retry.ts';
 import { classificationScope } from './signals/classification.ts';
 import { activityPage } from './simulation/activity.ts';
 import { researchOutcomes } from './research-outcomes.ts';
@@ -185,6 +187,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   signals.seedDefaultNiches(instanceLanguage === 'en' ? ENGLISH_NICHES : undefined);
   const operations = new OperationStore(storage.db, currentTime);
   const interrupted = operations.interruptRunning();
+  const searches = new ScheduledSearches(signals, ledger, currentTime);
   await engine.mutate(world => {
     for (const card of world.opportunities) {
       // Reconcile only the same quotes, before replacing the old provenance.
@@ -258,7 +261,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   // Aborted when the server closes: the order OpenCLI is running is cut and no other is sent.
   const shutdown = new AbortController();
   const clientOptions = { getApiKey: apiKey, ledger, lifeModel: settings.lifeModel, researchModel: settings.researchModel, shutdownSignal: shutdown.signal };
-  const native = new ClaudeClient({ ...clientOptions, getApiKey: () => !external || external.web ? apiKey() : null });
+  const native = new ClaudeClient({ ...clientOptions, fetchImpl, getApiKey: () => !external || external.web ? apiKey() : null });
   const primary = external ? providerClient(external, ledger, fetchImpl, shutdown.signal, native) : native;
   const guard = (input: Parameters<ClaudeClient['complete']>[0]) => {
     if (options.demo) throw new Error('La demo funciona sin IA.');
@@ -813,11 +816,16 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     const success = operations.history({ kind: 'search', trigger, status: 'completed', limit: 1 })[0];
     const lastAttempt = Number(signals.getSetting(daily ? 'schedule.last_attempt' : 'weekly.last_attempt')) || 0;
     const weeklyRun = daily ? signals.getSetting('weekly.last_run') : null;
-    const lastSearch = daily ? signals.recentRuns(2, 'search').find(run => run.id !== weeklyRun) : undefined;
+    // A weekly pass may have several continuations. None reset the daily clock.
+    const lastSearch = daily ? storage.db.prepare(`SELECT finished_at AS finishedAt FROM signal_runs r WHERE kind='search'
+      AND id != ? AND NOT EXISTS (SELECT 1 FROM assay_operations o WHERE o.run_id=r.id AND o.trigger='weekly')
+      ORDER BY finished_at DESC, rowid DESC LIMIT 1`).get(weeklyRun ?? '') : undefined;
     const operationAnchor = (daily && latest?.status !== 'interrupted' ? latest?.finishedAt : latest?.startedAt) ?? latest?.startedAt ?? 0;
-    const anchor = Math.max(lastSearch?.finishedAt ?? 0, operationAnchor, lastAttempt);
+    const anchor = Math.max(Number(lastSearch?.finishedAt ?? 0), operationAnchor, lastAttempt);
+    const coverage = searches.coverage(trigger);
     return { enabled, lastStatus: latest?.status ?? null, lastActivityAt: latest?.updatedAt ?? (lastAttempt || null),
-      lastSuccessAt: success?.finishedAt ?? null, nextAt: enabled && anchor > 0 ? anchor + (daily ? DAY_MS : WEEK_MS) : null };
+      lastSuccessAt: success?.finishedAt ?? null,
+      nextAt: enabled ? coverage?.resumeAt ?? (anchor > 0 ? anchor + (daily ? DAY_MS : WEEK_MS) : null) : null, coverage };
   }
 
   /** Across tabs, filters and offsets only the page and its chosen detail change. */
@@ -866,6 +874,7 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
         ...overview, runs, activity, sourceChecks, classificationPlan: signals.classificationPlan(captureModel()),
         ...(metrics ? { nicheReport: metrics.report, channelSample } : {}),
         searchClock: { daily: searchClock('daily'), weekly: searchClock('weekly') },
+        heldNiches: [...ledger.unresolvedCaptures(overview.niches)],
         clusterStages: signals.clusterStages(id => cards.get(id) ?? null),
         funnel: signals.funnelTotals(), nicheDefaults: signals.defaultNichesPlan(),
         schedule: signalSchedule(), weekly: weeklyView(), dailyResearch: dailyResearch(),
@@ -1154,9 +1163,14 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
       request.autoResearch = body.autoResearch;
     }
     const policy = dailyResearch();
+    const holds = ledger.unresolvedCaptures(niches);
+    if (holds.size) {
+      const selected = niches.filter(n => n.enabled && (!request.nicheIds || request.nicheIds.includes(n.id)));
+      if (selected.some(n => holds.has(n.id))) throw new Error('Elige un nicho sin consumo pendiente o revisa Consumo.');
+    }
     if (body.repeatDaily !== undefined && body.repeatDaily !== true) throw new Error('Para repetir la diaria indica repeatDaily: true.');
     if (body.repeatDaily) {
-      const current = scheduleSources(), active = niches.filter(niche => niche.enabled);
+      const current = scheduleSources(), active = niches.filter(niche => niche.enabled && !holds.has(niche.id));
       if (body.captureCapUsd !== undefined || body.maxItemsPerNiche !== undefined
         || request.nicheIds && (request.nicheIds.length !== active.length || active.some(niche => !request.nicheIds!.includes(niche.id)))
         || request.sources && (request.sources.length !== current.length || current.some(source => !request.sources!.includes(source)))
@@ -1275,20 +1289,21 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
 
   /** Takes the single signals job for `work` and frees it when the work ends, whatever happens. Searches, reclassifications and merges never overlap. */
   function launchSignalsJob(kind: SignalRunKind, work: (id: string) => Promise<NonNullable<Parameters<OperationStore['finish']>[1]>>,
-    fallback: string, trigger: 'daily' | 'weekly' | 'manual' = 'manual', sources?: SignalSource[], captureCapUsd?: number) {
+    fallback: string, trigger: 'daily' | 'weekly' | 'manual' = 'manual', sources?: SignalSource[], captureCapUsd?: number, pass?: Pass) {
     if (jobs.has(SIGNALS_JOB)) throw new Error(SIGNALS_JOB_BUSY[signalsJobKind ?? 'search']);
-    const operationId = operations.begin({ kind, trigger, sources });
+    const operationId = operations.begin({ kind, trigger, sources, groupId: pass?.group });
     let finish!: () => void;
     jobs.set(SIGNALS_JOB, new Promise<void>(accept => { finish = accept; }));
     signalsJobKind = kind;
     const startedAt = Math.trunc(currentTime());
     const budget = trigger === 'manual' ? { capUsd: captureCapUsd } : { capUsd: SCHEDULE_RUN_CAP_USD, researchFloorPercent: SCHEDULE_RESERVE_PERCENT };
-    void ledger.withOperation({ operationId, phase: 'capture', ...budget }, async () => {
+    void ledger.withOperation({ operationId, groupId: pass?.group, phase: 'capture', ...budget }, async () => {
       try { operations.finish(operationId, await work(operationId)); } catch (error) {
         const message = failure(error, fallback).slice(0, 300);
         console.error('[señales]', message);
         // Each run records itself; this covers a failure outside it, so the attempt stays visible.
         try {
+          if (pass?.state === 'running') searches.stop(pass, 'stopped', false);
           operations.finish(operationId, { status: 'failed', detail: message });
           signals.recordRun({ kind, startedAt, finishedAt: Math.max(startedAt, Math.trunc(currentTime())), status: 'failed', summary: { kind, status: 'failed', errors: [message], notes: [], costUsd: ledger.operationCost(operationId).knownUsd } });
         }
@@ -1311,41 +1326,62 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
   }
 
   /** `scheduled` names the schedule that started the search; one started by the owner passes nothing. */
-  async function startSignalsJob(request: SignalRunRequest, scheduled: false | 'daily' | 'weekly' = false) {
+  async function startSignalsJob(request: SignalRunRequest, scheduled: false | Schedule = false, pass?: Pass) {
     requirePaidWork('signals');
     const model = captureModel();
     // Each paid call checks key, cycle, budget and pilot again; a refusal stops the run and keeps what is stored.
     // Repeating the daily search explicitly keeps both the capture cap and the research floor.
     const cap = scheduled ? SCHEDULE_RUN_CAP_USD : request.captureCapUsd;
-    let spentUsd = 0;
+    const previous = pass?.state === 'waiting' ? ledger.operationCost(pass.group).byPhase.capture : undefined;
+    let spentUsd = (previous?.knownUsd ?? 0) + (previous?.reservedUsd ?? 0);
+    let currentNiche: string | null = null;
+    const complete = (input: any) => currentNiche
+      ? ledger.withCaptureNiche(currentNiche, () => client.complete(input)) : client.complete(input);
     let blockedByAdmission: string | null = null;
+    let uncertain = false;
     let activeOperation: string;
     const guardedClient = { complete: async (input: any) => {
+      if (pass && pass.state !== 'running') throw new Error('La captación se ha detenido.');
       requirePaidWork('signals');
       operations.progress(activeOperation, String(input.purpose || 'Análisis de señales'));
-      if (cap === undefined) return client.complete(input);
+      if (cap === undefined) return complete(input);
       if (spentUsd >= cap) throw new Error(`la búsqueda${scheduled ? ' programada' : ''} alcanzó su tope de ${usdText(cap)} USD por ejecución`);
       const limits = scheduled ? scheduleLimits() : null;
       if (limits?.blockedReason) throw new Error(`la búsqueda programada llegó a la reserva de ${usdText(limits.reserveUsd)} USD de investigación`);
       try {
-        const result = await client.complete(input);
+        const result = await complete(input);
         spentUsd += paidCost(result?.costUsd);
         return result;
       } catch (error) {
         if (error instanceof BudgetAdmissionError) blockedByAdmission = error.message;
+        if (error instanceof ClaudeError && error.code === 'uncertain_charge') uncertain = true;
         if (error instanceof ClaudeError) spentUsd += paidCost(error.costUsd);
         throw error;
       }
     } };
     const guardedFetch = (async (input: any, init?: any) => {
       if (closed) throw new Error('El servidor se está cerrando.');
-      return fetchImpl(input, init);
+      const send = () => fetchImpl(input, init);
+      if ((init?.method ?? input?.method ?? 'GET') !== 'GET') return send();
+      return readSource(send, init?.signal ? AbortSignal.any([shutdown.signal, init.signal]) : shutdown.signal);
     }) as typeof fetch;
     return launchSignalsJob('search', async operationId => {
       activeOperation = operationId;
+      if (pass) searches.begin(pass);
+      else searches.exclude(request.nicheIds);
       const summary = await runSignalPipeline(
         { store: signals, client: guardedClient, fetchImpl: guardedFetch, now: currentTime, upsertOpportunity: upsertSignalOpportunity, decidedCards, screening, scoutModel: model, extractModel: model,
           onProgress: publishSignalsProgress,
+          onNiche(id, step) {
+            currentNiche = id;
+            if (pass && step !== 'sync') searches.checkpoint(pass, id, step);
+          },
+          onStop(error) {
+            if (!pass) return;
+            const retry = canContinue(error);
+            const billing = error instanceof ClaudeError && error.code === 'uncertain_charge';
+            searches.stop(pass, billing ? 'billing' : closed ? 'restart' : retry ? 'connection' : 'stopped', retry || closed);
+          },
           redditCredentials: () => redditUnavailableReason(redditCredentials()) === null ? redditCredentials() : null, stackExchangeGate,
           redditCli: () => !closed && openCliInstalled(openCliProgram)
             ? { path: openCliProgram, exec: options.openCli?.exec, sleep: options.openCli?.sleep, signal: shutdown.signal } : null },
@@ -1353,16 +1389,23 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
           ...(request.maxItemsPerNiche ? { maxItemsPerNiche: request.maxItemsPerNiche } : {}), rotateStackExchange: scheduled === 'daily',
           ...(scheduled ? { rotation: scheduled } : {}) });
       operations.linkPipelineRun(operationId, summary.runId, summary.sources);
+      if (pass?.state === 'running') {
+        // A late failure during merging or screening may only be a pipeline note.
+        if (uncertain) searches.stop(pass, 'billing', false);
+        else searches.finish(pass);
+      }
       // The daily search does not count the weekly pass as its last search: that one only scouted the web for a few niches.
       if (scheduled === 'weekly') signals.setSetting('weekly.last_run', summary.runId);
       // The daily search takes every ficha that passed the screening and was never researched, not only its own.
       const untouched = () => engine.getState().opportunities.filter(canAutoInvestigateSignal).map(item => item.id);
-      const after = request.autoResearch > 0 && !closed
+      const after = request.autoResearch > 0 && !closed && (!pass || pass.state === 'complete')
         ? await autoResearchSignals(operationId, summary.runId, scheduled === 'daily' ? untouched() : summary.createdOpportunityIds,
           request.autoResearch, scheduled !== false, summary.sources.length === 0 ? 'analysis' : 'search')
         : null;
-      return signalOperationResult(summary, blockedByAdmission ?? after);
-    }, 'La búsqueda de señales falló.', scheduled || 'manual', request.sources, request.captureCapUsd);
+      const partial = uncertain ? 'Hay consumo sin confirmar. Revisa Consumo.'
+        : pass?.state === 'partial' ? 'Quedaron nichos sin completar.' : null;
+      return signalOperationResult(summary, blockedByAdmission ?? after ?? partial);
+    }, 'La búsqueda de señales falló.', scheduled || 'manual', request.sources, request.captureCapUsd, pass);
   }
 
   /** An empty request is always the cheapest scope. Never infer consent to
@@ -1466,42 +1509,37 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
    */
   async function runScheduledSignals(): Promise<boolean> {
     if (closed || jobs.size > 0) return false;
-    return await runDailySearch() || await runWeeklyPass();
+    return await runSchedule('daily') || await runSchedule('weekly');
   }
 
-  /**
-   * Daily schedule: one search of every active niche, with the sources chosen for it, once 24 real hours have passed
-   * since the last search or attempt. A reclassification is not a search: it neither counts as the last one nor is
-   * ever started from here. Nor is the weekly pass, which only scouts the web for the niches ticked for it.
-   */
-  async function runDailySearch(): Promise<boolean> {
-    if (signalSchedule() !== 'daily') return false;
+  async function runSchedule(schedule: Schedule): Promise<boolean> {
+    const daily = schedule === 'daily';
+    const { enabled, nextAt, coverage } = searchClock(schedule);
+    if (!enabled) return false;
     const now = Math.trunc(currentTime());
-    const { nextAt } = searchClock('daily');
+    const continuing = coverage?.state === 'waiting';
     if (nextAt !== null && now < nextAt) return false;
-    if (paidWorkBlockReason('signals') || !signals.listNiches().some(niche => niche.enabled)) return false;
-    // Waiting for budget is not an attempt: the schedule resumes as soon as research has room again.
-    if (scheduleLimits().blockedReason) return false;
+    if (paidWorkBlockReason('signals') || scheduleLimits().blockedReason) return false;
+
+    const sources = daily ? scheduleSources() : [...WEEKLY_SOURCES];
     const policy = dailyResearch();
-    await startSignalsJob({ autoResearch: policy.paused ? 0 : policy.limit, sources: scheduleSources() }, 'daily');
-    signals.setSetting('schedule.last_attempt', String(now));
-    return true;
-  }
-
-  /**
-   * Weekly pass: the web scout over the active niches ticked for it, once seven real days have passed since its last
-   * attempt. Same spend cap per run and same research reserve as the daily search. Only its own attempts count.
-   */
-  async function runWeeklyPass(): Promise<boolean> {
-    if (weeklySchedule() !== 'weekly') return false;
-    const now = Math.trunc(currentTime());
-    const { nextAt } = searchClock('weekly');
-    if (nextAt !== null && now < nextAt) return false;
-    const active = new Set(signals.listNiches().filter(niche => niche.enabled).map(niche => niche.id));
-    const nicheIds = weeklyNiches().filter(id => active.has(id));
-    if (!nicheIds.length || paidWorkBlockReason('signals') || scheduleLimits().blockedReason) return false;
-    await startSignalsJob({ autoResearch: 0, sources: [...WEEKLY_SOURCES], nicheIds }, 'weekly');
-    signals.setSetting('weekly.last_attempt', String(now));
+    const research = daily && !policy.paused ? policy.limit : 0;
+    const selected = daily ? null : new Set(weeklyNiches());
+    const active = signals.listNiches().filter(niche => niche.enabled && (!selected || selected.has(niche.id)));
+    const holds = ledger.unresolvedCaptures(active);
+    const ids = active.map(niche => niche.id).filter(id => !holds.has(id));
+    const pass = continuing ? searches.read(schedule)! : newPass(schedule, sources, research, ids, active.length);
+    if (continuing) {
+      // Never enlarge the original scope or silently apply new sources.
+      pass.pending = pass.pending.filter(id => ids.includes(id));
+      if (!pass.pending.length || JSON.stringify(sources) !== JSON.stringify(pass.sources)) {
+        searches.stop(pass, 'changed', false);
+        return false;
+      }
+    }
+    if (!pass.pending.length) return false;
+    await startSignalsJob({ autoResearch: Math.min(pass.research, research), sources, nicheIds: pass.pending }, schedule, pass);
+    signals.setSetting(daily ? 'schedule.last_attempt' : 'weekly.last_attempt', String(now));
     return true;
   }
 
@@ -1580,7 +1618,10 @@ async function initializeApplication(options: Options, dataDir: string, releaseW
     }
     if (pathname === '/api/signals/run') {
       const request = signalRunRequest(body);
-      await startSignalsJob(request, request.repeatDaily ? 'daily' : false);
+      const active = request.repeatDaily ? signals.listNiches().filter(n => n.enabled) : [];
+      const pass = request.repeatDaily ? newPass('daily', request.sources!, request.autoResearch,
+        request.nicheIds ?? active.map(n => n.id), active.length) : undefined;
+      await startSignalsJob(request, request.repeatDaily ? 'daily' : false, pass);
       return { status: 202, body: { ...panel(), accepted: true, message: 'Búsqueda de señales iniciada; puedes seguir usando el panel.' } };
     }
     if (pathname === '/api/signals/reclassify') {

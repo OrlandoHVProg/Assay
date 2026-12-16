@@ -828,6 +828,10 @@ export function normalizeSignals(data) {
  const limits=record(source.scheduleLimits)?source.scheduleLimits:{},amount=value=>typeof value==='number'&&Number.isFinite(value)&&value>0;
  const running=source.running===true,kind=source.runningKind;
  const runningKind=running?(kind==='reclassify'||kind==='merge'?kind:'search'):null;
+ const nextSearch=(schedule,fallback)=>{
+  const clock=source.searchClock?.[schedule];
+  return [clock?.coverage?.resumeAt,clock?.nextAt,fallback].find(whole)??null;
+ };
  return {
   niches:named(source.niches),clusters:named(source.clusters),unclustered:records(source.unclustered),unclusteredPage:record(source.unclusteredPage)?source.unclusteredPage:null,runs:records(source.runs),
   page:record(source.page)&&CLUSTER_FILTERS.includes(source.page.filter)&&whole(source.page.total)&&whole(source.page.offset)&&whole(source.page.limit)&&source.page.limit>0?source.page:null,
@@ -835,7 +839,9 @@ export function normalizeSignals(data) {
   discourseHosts:texts(source.discourseHosts,30,120),
   nicheReport:record(source.nicheReport)?source.nicheReport:{},
   sourceChecks:record(source.sourceChecks)?source.sourceChecks:{},
-  nextDailyAt:whole(source.searchClock?.daily?.nextAt)?source.searchClock.daily.nextAt:null,
+  searchClock:record(source.searchClock)?source.searchClock:{},
+  heldNiches:texts(source.heldNiches,40,64),
+  nextDailyAt:nextSearch('daily'),
   activity:records(source.activity),
   manualOverlapCheck:source.manualOverlapCheck===true,
   captureBudget:record(source.captureBudget)?source.captureBudget:null,
@@ -879,7 +885,7 @@ export function normalizeSignals(data) {
   // The weekly pass of the web scout. Null when the server does not say: that process cannot run it until Assay restarts.
   weekly:record(source.weekly)?{on:source.weekly.schedule==='weekly',
    niches:(Array.isArray(source.weekly.niches)?source.weekly.niches:[]).filter(id=>typeof id==='string'&&id.length>0&&id.length<=64).slice(0,40),
-   nextAt:whole(source.weekly.nextAt)?source.weekly.nextAt:null}:null,
+   nextAt:nextSearch('weekly',source.weekly.nextAt)}:null,
   maxAutoResearch:Math.min(3,count(source.maxAutoResearch)),
   lastAutoResearch:record(source.lastAutoResearch)?source.lastAutoResearch:null,
  };
@@ -922,7 +928,7 @@ export function signalsStatus(data) {
 /** What «Buscar» would send, and why it cannot run if it cannot. */
 export function runPlan(data,{sources=DEFAULT_SOURCES,nicheIds=null,autoResearch=0,repeatDaily=false}={}) {
  const enabled=data.niches.filter(niche=>niche.enabled===true);
- const selected=nicheIds===null?enabled:enabled.filter(niche=>array(nicheIds).includes(niche.id));
+ const selected=enabled.filter(niche=>(nicheIds===null||array(nicheIds).includes(niche.id))&&!data.heldNiches?.includes(niche.id));
  const requested=RUN_SOURCES.filter(name=>array(sources).includes(name)&&data.sources[name]?.available);
  // A replay must send exactly the stored list, including feeds with no active niche.
  const chosen=repeatDaily?requested:requested.filter(name=>!optionalField[name]||selected.some(niche=>array(niche[optionalField[name]]).length));
@@ -931,7 +937,7 @@ export function runPlan(data,{sources=DEFAULT_SOURCES,nicheIds=null,autoResearch
  else if(!data.claude.available)blockedReason=trUI(data.claude.reason)||trUI('El modelo no está disponible. Revisa la configuración.');
  else if(!data.niches.length)blockedReason=trUI('Crea un nicho antes de buscar señales.');
  else if(!enabled.length)blockedReason=trUI('Activa al menos un nicho.');
- else if(!selected.length)blockedReason=trUI('Elige al menos un nicho.');
+ else if(!selected.length)blockedReason=data.heldNiches?.length?trUI('Elige un nicho sin consumo pendiente o revisa Consumo.'):trUI('Elige al menos un nicho.');
  // A search only analyses the pending items of the niches it processes; the rest keep waiting.
  const known=record(data.pendingByNiche)?data.pendingByNiche:{};
  const pendingSelected=Math.min(data.pendingItems,selected.reduce((sum,niche)=>sum+(Object.hasOwn(known,niche.id)?count(known[niche.id]):0),0));
@@ -1251,6 +1257,41 @@ function searchHistory(older,activity,now) {
  return `<div class="run-history-wrap"><h3 class="detail-label" id="run-history-label">${trUI("Búsquedas anteriores")}</h3><table class="run-history" aria-labelledby="run-history-label"><thead><tr><th scope="col">${trUI("Fecha")}</th><th scope="col">${trUI("Señales")}</th><th scope="col">${trUI("Oportunidades nuevas")}</th><th scope="col">${trUI("Coste")}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+/** Keep the schedule visible even after a manual search replaces the last result. */
+function renderScheduleStatus(data,now) {
+ const active=data.niches.filter(n=>n.enabled);
+ const held=active.filter(n=>data.heldNiches?.includes(n.id));
+ const row=(key,label,selected)=>{
+  if(!selected.length)return '';
+  const clock=data.searchClock?.[key];
+  if(!clock?.enabled)return '';
+  const pass=clock.coverage;
+  const waiting=pass?.state==='waiting',running=pass?.state==='running';
+  const date=waiting?pass.resumeAt:clock.nextAt;
+  const interrupted=pass?.state==='partial'||(!pass&&['interrupted','partial','failed'].includes(clock.lastStatus));
+  const parts=[`<strong>${label}</strong>`];
+  if(pass?.total)parts.push(`${integer(pass.completed)} ${trUI('de')} ${plural(pass.total,trUI('nicho completado'),trUI('nichos completados'))}`);
+  else if(interrupted){
+   const last=data.activity.find(op=>op.trigger===key);
+   const started=data.runs.find(run=>run.id===last?.runId)?.summary?.niches;
+   if(array(started).length)parts.push(plural(started.length,trUI('nicho iniciado'),trUI('nichos iniciados')));
+  }
+  if(waiting)parts.push(`${trUI('Interrumpida')} · ${integer(pass.pending)} ${trUI('por retomar')}`);
+  else if(interrupted)parts.push(trUI('Incompleta'));
+  const allHeld=selected.every(n=>held.includes(n));
+  const blocked=data.scheduleLimits?.blockedReason||!data.claude.available||allHeld;
+  if(running)parts.push(trUI('En curso'));
+  else if(blocked)parts.push(trUI('En espera'));
+  else if(date>now)parts.push(`${waiting?trUI('Se reanuda a partir del'):trUI('Próxima a partir del')} ${esc(brief(date,now))}`);
+  else parts.push(waiting?trUI('Se reanuda cuando Assay esté libre'):trUI('En cuanto Assay esté libre'));
+  return `<p class="dots${interrupted||waiting?' is-partial':''}">${parts.map(part=>`<span>${part}</span>`).join('')}</p>`;
+ };
+ const daily=row('daily',trUI('Diaria'),active);
+ const weekly=row('weekly',trUI('Semanal'),active.filter(n=>data.weekly?.niches.includes(n.id)));
+ const alert=held.length?`<p class="run-holds"><strong>${trUI('En pausa por consumo sin confirmar')}</strong> · ${held.map(n=>esc(text(n.name,80)||n.id)).join(', ')}. <a class="text-button" href="#budget" data-view="budget" data-focus-key="held-niches">${trUI('Ver en Consumo')}</a></p>`:'';
+ return daily||weekly||alert?`<div class="run-coverage" aria-label="${trUI('Cobertura de las búsquedas')}" role="group">${daily}${weekly}${alert}</div>`:'';
+}
+
 /** Never mix maintenance runs into search results. The live progress stays independent of the history. */
 function renderRunLog(data,now,live) {
  const {run,attempt,status}=latestSearch(data),searched=run||attempt;
@@ -1266,7 +1307,7 @@ function renderRunLog(data,now,live) {
   :`<summary data-focus-key="run-detail">${head}<span class="fold-mark">${searched?`<span class="sr-only">${trUI("Ver detalle")}</span>`:trUI('Historial de operaciones')}${icon('chevron')}</span></summary>`;
  const line=detail?`<details class="run-last" data-evidence="run-detail">${summary}<div class="run-detail">${detail}</div></details>`:head&&!live?`<p class="run-last">${head}</p>`:'';
  const reserved=attempt?.cost?.reservedUsd;
- const held=Number.isFinite(reserved)&&reserved>0?`<p class="run-billing">${trUI("Reserva pendiente")} <a class="text-button" href="#budget" data-view="budget" data-focus-key="signals-billing">${trUI("Ver en Consumo")}</a></p>`:'';
+ const held=Number.isFinite(reserved)&&reserved>0&&!data.niches.some(n=>n.enabled&&data.heldNiches?.includes(n.id))?`<p class="run-billing">${trUI("Reserva pendiente")} <a class="text-button" href="#budget" data-view="budget" data-focus-key="signals-billing">${trUI("Ver en Consumo")}</a></p>`:'';
  return `<div class="run-instrument"${live?' data-running':''}${line||live?'':' aria-hidden="true"'}>${line}${live}</div>${held}`;
 }
 
@@ -1516,7 +1557,7 @@ export function renderRunPanel(data,state={}) {
   remaining,
   stalled?`<li id="signals-stalled-note"><span class="num">${integer(stalled)}</span> ${stalled===1?trUI('problema'):trUI('problemas')} ${trUI("sin clasificar")}${link('signals-retry-classification',reclassifying?trUI('Reintentando…'):`${trUI("Reintentar")}<span class="sr-only"> ${trUI("la clasificación")}</span>`,locked||reclassifying)}</li>`:'',
  ].filter(Boolean).join('');
- return `<section class="runbar" aria-labelledby="signals-run-title"><h2 id="signals-run-title" class="sr-only">${trUI("Buscar señales")}</h2><div class="run-action"><div class="run-entry"><button class="button primary ${searching?'loading':''}" data-action="signals-run" data-focus-key="signals-run" aria-describedby="signals-run-note" ${disabled(locked||retrying||Boolean(plan.blockedReason))}>${icon(searching?'refresh':'search')}${searching?trUI('Buscando…'):trUI('Buscar señales')}</button>${manualButton}</div>${note}<div class="run-tools">${settingsMenu}${moreMenu}</div></div>${paused}${renderRunConfirmation(data,state,locked)}${renderRunLog(data,now,live)}${pending?`<ul class="run-pending dots">${pending}</ul>`:''}</section>`;
+ return `<section class="runbar" aria-labelledby="signals-run-title"><h2 id="signals-run-title" class="sr-only">${trUI("Buscar señales")}</h2><div class="run-action"><div class="run-entry"><button class="button primary ${searching?'loading':''}" data-action="signals-run" data-focus-key="signals-run" aria-describedby="signals-run-note" ${disabled(locked||retrying||Boolean(plan.blockedReason))}>${icon(searching?'refresh':'search')}${searching?trUI('Buscando…'):trUI('Buscar señales')}</button>${manualButton}</div>${note}<div class="run-tools">${settingsMenu}${moreMenu}</div></div>${paused}${renderRunConfirmation(data,state,locked)}${renderRunLog(data,now,live)}${pending?`<ul class="run-pending dots">${pending}</ul>`:''}${renderScheduleStatus(data,now)}</section>`;
 }
 
 // ---- Problems ---------------------------------------------------------------

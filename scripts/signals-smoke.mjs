@@ -193,6 +193,32 @@ try {
   assert.deepEqual(batches.slice(2).flat().sort(), ['Rehacer duda', 'Rehacer inactivo', 'Rehacer pendiente', 'Rehacer vigente']);
   assert.equal(store.getCluster(mine).natureSource, 'owner');
   await page.close();
+  for (const [lang, width] of [['es', 320], ['en', 1440]]) {
+    const coverage = await browser.newPage({ viewport: { width, height: 900 } });
+    coverage.on('pageerror', err => errors.push(err.message));
+    await coverage.route('**/*', async route => {
+      const request = route.request(), { origin, pathname } = new URL(request.url());
+      if (origin !== base || request.method() !== 'GET') return route.abort();
+      if (pathname !== '/api/signals') return route.continue();
+      const response = await route.fetch();
+      const json = await response.json();
+      json.schedule = 'daily';
+      json.searchClock.daily = { enabled: true, coverage: { completed: 4, total: 34, pending: 29,
+        state: 'waiting', resumeAt: Date.now() + 300000 } };
+      json.heldNiches = [json.niches.find(n => n.enabled).id];
+      await route.fulfill({ response, json });
+    });
+    await coverage.goto(base + '/?lang=' + lang + '#signals');
+    const bar = coverage.locator('.run-coverage');
+    const content = await bar.innerText({ timeout: 5000 });
+    assert.match(content, lang === 'es' ? /4 de 34 nichos completados/ : /4 of 34 niches completed/);
+    assert.match(content, lang === 'es' ? /Se reanuda/ : /Resumes from/);
+    assert.ok(await bar.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    await bar.locator('a[href="#budget"]').click();
+    await coverage.waitForURL(/#budget$/);
+    await coverage.close();
+  }
+  console.log('Cobertura, reanudación y acceso a Consumo en español e inglés verificados.');
   assert.deepEqual(errors, []);
   console.log('Clasificación incremental, revisión por dudas y confirmación de alcance verificadas en móvil.');
   console.log('Pegado, duplicados, análisis de pendientes y rotación de apps verificados en escritorio y móvil.');

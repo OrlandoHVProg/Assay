@@ -2026,7 +2026,8 @@ export class SignalStore {
   setSetting(key: string, value: string): void {
     if (typeof key !== 'string' || !/^[a-z][a-z0-9_.-]{0,63}$/.test(key)) fail('Ajuste: clave inválida.');
     // All forty valid identifiers, their JSON quotes and separators must fit.
-    const limit = key === 'weekly.niches' ? MAX_NICHES * (64 + 3) + 1 : 2000;
+    const limit = key === 'schedule.pass.daily' || key === 'schedule.pass.weekly' ? 8192
+      : key === 'weekly.niches' ? MAX_NICHES * (64 + 3) + 1 : 2000;
     if (typeof value !== 'string' || value.length > limit || CONTROL.test(value)) fail('Ajuste: el valor debe ser texto de hasta ' + (limit === 2000 ? '2.000' : limit) + ' caracteres.');
     this.sql(`
       INSERT INTO signal_settings (key, value, updated_at) VALUES (?, ?, ?)

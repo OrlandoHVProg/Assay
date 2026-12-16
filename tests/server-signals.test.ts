@@ -4654,3 +4654,242 @@ test('vincular una nota y asignarla desde la página actualiza su ficha sin dupl
   assert.deepEqual(evidence.map((entry: any) => [entry.url, entry.frequency, entry.workaround]), [[url, 'weekly', 'Avisar por teléfono']]);
   assert.equal(app.signals.getCluster(cluster.id)!.independentOrigins, cluster.independentOrigins + 1);
 });
+
+const minute = 60_000;
+async function threeNiches(ctx: Awaited<ReturnType<typeof fixture>>) {
+  const {configure, onlyNiche, post, paste} = ctx;
+  await configure();
+  await onlyNiche();
+  for (const id of ['viajes','cocina']) {
+    assert.equal((await post('/api/signals/niches', {id, name:id, country:'es',language:'es'})).status, 200);
+  }
+  for (const [i,id] of ['turnos','viajes','cocina'].entries()) await paste(COMPLAINTS[i], id);
+  await post('/api/signals/schedule', {schedule:'daily', sources:[]});
+}
+
+test('la diaria continúa tras un corte sin repetir el nicho terminado ni conceder otro dólar', async t => {
+  const ctx=await fixture(t, {reserveCosts:true, costs:{extract:0.35}, script:{
+    extract: (_data,_input,n) => { if(n===2) throw new ClaudeError('not_sent','Sin conexión'); },
+  }});
+  await threeNiches(ctx);
+  const {app, clock, model, get}=ctx;
+  assert.equal(await app.runScheduledSignals(),true);
+  await finishJobs(app);
+  const first=(await get('/api/signals')).body.searchClock.daily.coverage;
+  assert.deepEqual([first.completed,first.pending,first.total,first.resumeAt],[1,2,3,NOW+5*minute]);
+  clock.now+=5*minute-1;
+  assert.equal(await app.runScheduledSignals(),false);
+  clock.now++;
+  assert.equal(await app.runScheduledSignals(),true);
+  assert.equal(await app.runScheduledSignals(),false);
+  await finishJobs(app);
+  const [last,initial]=app.operations.history({trigger:'daily'});
+  assert.ok(last.groupId);
+  assert.equal(last.groupId,initial.groupId);
+  assert.deepEqual(app.ledger.operationCost(last.groupId!).byPhase.capture,{knownUsd:0.7,reservedUsd:0});
+  assert.equal(model.calls.extract,3);
+  assert.match(last.detail!,/tope de 1,00/);
+  const result=(await get('/api/signals')).body;
+  const [done,unsent]=result.runs[1].summary.niches;
+  assert.ok(result.runs[0].summary.niches.includes(unsent));
+  assert.deepEqual([...result.runs[0].summary.niches,done].sort(),['cocina','turnos','viajes']);
+  assert.equal(result.searchClock.daily.coverage.completed,2);
+  assert.equal(result.searchClock.daily.coverage.resumeAt,null);
+  clock.now+=2*HOUR;
+  assert.equal(await app.runScheduledSignals(),false);
+});
+
+test('el cargo incierto queda aislado entre reinicios y turnos hasta conciliarlo, incluso si se libera la reserva', async t => {
+  const ctx=await fixture(t);
+  await threeNiches(ctx);
+  const {app, clock, model, get, post, directory}=ctx;
+  const original=model.client.complete;
+  let calls=0;
+  model.client.complete=async input=>{
+    if (input.purpose.startsWith('Señales: extraer') && ++calls===2) {
+      app.ledger.reserve({id:'corte',purpose:input.purpose,model:LIFE_MODEL,category:'research',maxUsd:0.25,trackDispatch:true});
+      app.ledger.markDispatched('corte');
+      app.ledger.recordProviderReceipt('corte',{cause:'connection_error'});
+      throw new ClaudeError('uncertain_charge','Respuesta perdida',{reservationId:'corte'});
+    }
+    return original(input);
+  };
+  assert.equal(await app.runScheduledSignals(),true);
+  await finishJobs(app);
+  const data=(await get('/api/signals')).body;
+  const [completed,held]=data.runs[0].summary.niches;
+  const remaining=['turnos','viajes','cocina'].find(id=>id!==held&&id!==completed)!;
+  assert.deepEqual(data.heldNiches,[held]);
+  const coverage=data.searchClock.daily.coverage;
+  assert.deepEqual([coverage.completed,coverage.interrupted,coverage.pending,coverage.resumeAt],[1,1,1,NOW+5*minute]);
+  assert.equal((await post('/api/signals/run',{nicheIds:[held],sources:[]})).status,400);
+  const group=app.operations.history({trigger:'daily'})[0].groupId!;
+  await app.close();
+  const restored=await createApplication({dataDir:directory, now:()=>clock.now, tickEnabled:false,fetchImpl:offline,clientFactory:()=>brain().client});
+  try {
+    clock.now+=5*minute;
+    assert.equal(await restored.runScheduledSignals(),true);
+    await finishJobs(restored);
+    assert.deepEqual(restored.signals.recentRuns(1)[0].summary.niches,[remaining]);
+    assert.equal(restored.operations.history({trigger:'daily'})[0].groupId,group);
+    assert.equal(restored.ledger.operationCost(group).reservedUsd,0.25);
+    assert.equal(restored.signals.pendingCount(held),1);
+    restored.ledger.releaseByObserver('corte','Importe todavía por verificar');
+    clock.now+=24*HOUR;
+    assert.equal(await restored.runScheduledSignals(),true);
+    await finishJobs(restored);
+    assert.ok(!(restored.signals.recentRuns(1)[0].summary.niches as string[]).includes(held));
+    restored.ledger.reconcile('corte',0,'Proveedor confirma cargo nulo');
+    clock.now+=24*HOUR;
+    assert.equal(await restored.runScheduledSignals(),true);
+    await finishJobs(restored);
+    assert.equal(restored.signals.pendingCount(held),0);
+  } finally {await restored.close();}
+});
+
+test('la recuperación respeta la pausa, limita los intentos y no añade nichos durante una pasada', async t=>{
+  const ctx=await fixture(t,{script:{extract:()=>{throw new ClaudePreflightError('Error de conexión');}}});
+  await threeNiches(ctx);
+  const {app,clock,post,model,get}=ctx;
+  await app.runScheduledSignals();
+  await finishJobs(app);
+  await post('/api/signals/schedule',{schedule:'off'});
+  clock.now+=5*minute;
+  assert.equal(await app.runScheduledSignals(),false);
+  await post('/api/signals/schedule',{schedule:'daily'});
+  await post('/api/signals/niches',{id:'nuevo',name:'Nuevo',country:'es',language:'es'});
+  for(const delay of [15,60,0]){
+    assert.equal(await app.runScheduledSignals(),true);
+    await finishJobs(app);
+    const {coverage}=(await get('/api/health')).body.daily;
+    assert.equal(coverage.total,3);
+    assert.equal(coverage.resumeAt,delay?clock.now+delay*minute:null);
+    assert.equal(await app.runScheduledSignals(),false);
+    clock.now+=delay*minute;
+  }
+  clock.now+=HOUR;
+  assert.equal(await app.runScheduledSignals(),false);
+  assert.equal(model.calls.extract,4);
+});
+
+test('un cierre brusco entre el envío y la respuesta solo deja que continúen los nichos aún sin tocar', async t=>{
+  const ctx=await fixture(t);
+  await threeNiches(ctx);
+  const {app, clock, directory}=ctx;
+  const {newPass,ScheduledSearches}=await import('../src/signals/schedule.ts');
+  const searches=new ScheduledSearches(app.signals,app.ledger,()=>clock.now);
+  const pass=newPass('daily',[],0,['turnos','viajes','cocina'],3);
+  const operationId=app.operations.begin({kind:'search',trigger:'daily',groupId:pass.group});
+  searches.begin(pass);
+  searches.checkpoint(pass,'turnos','done');
+  searches.checkpoint(pass,'viajes','start');
+  app.ledger.withOperation({operationId,groupId:pass.group,phase:'capture',nicheId:'viajes'},()=>{
+    app.ledger.reserve({id:'cierre',maxUsd:0.19,purpose:'Agrupación',model:LIFE_MODEL,category:'research',trackDispatch:true});
+    app.ledger.markDispatched('cierre');
+  });
+  await app.close();
+  const restored=await createApplication({dataDir:directory, now:()=>clock.now, tickEnabled:false,fetchImpl:offline,clientFactory:()=>brain().client});
+  try {
+    assert.equal(restored.operations.get(operationId)?.status,'interrupted');
+    assert.equal(await restored.runScheduledSignals(),false);
+    clock.now+=5*minute;
+    assert.equal(await restored.runScheduledSignals(),true);
+    await finishJobs(restored);
+    assert.deepEqual(restored.signals.recentRuns(1)[0].summary.niches,['cocina']);
+    assert.equal(restored.ledger.operationCost(pass.group).reservedUsd,0.19);
+    assert.equal(restored.signals.pendingCount('viajes'),1);
+    assert.equal(restored.signals.pendingCount('turnos'),1);
+  } finally {await restored.close();}
+});
+
+test('una reserva anterior a la migración se identifica por el propósito y no vuelve a enviarse',async t=>{
+  const ctx=await fixture(t);
+  await threeNiches(ctx);
+  const {app,get,post,model}=ctx;
+  const operationId=app.operations.begin({kind:'search',trigger:'daily'});
+  app.ledger.withOperation({operationId,phase:'capture'},()=>{
+    app.ledger.reserve({id:'anterior',purpose:'Señales: agrupar (Turnos)',model:LIFE_MODEL,category:'research',maxUsd:0.01});
+    app.ledger.recordProviderReceipt('anterior',{cause:'connection_error'});
+  });
+  app.operations.finish(operationId,{status:'partial'});
+  const data=(await get('/api/signals?filter=play')).body;
+  assert.deepEqual(data.heldNiches,['turnos']);
+  assert.equal((await post('/api/signals/run',{repeatDaily:true})).status,400);
+  assert.equal((await post('/api/signals/run',{repeatDaily:true,nicheIds:['viajes','cocina']})).status,202);
+  await finishJobs(app);
+  assert.equal(model.calls.extract,2);
+  assert.equal(app.signals.pendingCount('turnos'),1);
+});
+
+test('la recuperación semanal usa solo los nichos elegidos y no retrasa la diaria',async t=>{
+  const ctx=await fixture(t,{script:{scout: (_m,_i,n)=>{if(n===1)throw new ClaudeError('not_sent','Sin conexión');}}});
+  const {app,post,configure,onlyNiche,clock,get,model}=ctx;
+  await configure();
+  await onlyNiche({webQueries:['problemas con el cuadrante de turnos']});
+  await post('/api/signals/schedule',{schedule:'daily',sources:[],weekly:'weekly',weeklyNiches:['turnos']});
+  await app.runScheduledSignals();
+  await finishJobs(app);
+  clock.now+=HOUR;
+  await app.runScheduledSignals();
+  await finishJobs(app);
+  const health=(await get('/api/health')).body;
+  assert.equal(health.weekly.coverage.resumeAt,clock.now+5*minute);
+  clock.now+=5*minute;
+  assert.equal(await app.runScheduledSignals(),true);
+  await finishJobs(app);
+  assert.equal(model.calls.scout,2);
+  const after=(await get('/api/health')).body;
+  assert.equal(after.weekly.coverage.state,'complete');
+  assert.equal(after.daily.nextAt,NOW+24*HOUR);
+});
+
+test('una búsqueda manual intermedia evita volver a analizar ese nicho al reanudar',async t=>{
+  const ctx=await fixture(t,{script:{extract: (_m,_i,n)=>{if(n===1)throw new ClaudeError('not_sent','Sin conexión');}}});
+  await threeNiches(ctx);
+  const {app,clock,run}=ctx;
+  await app.runScheduledSignals();
+  await finishJobs(app);
+  await run({sources:[],nicheIds:['viajes']});
+  clock.now+=5*minute;
+  assert.equal(await app.runScheduledSignals(),true);
+  await finishJobs(app);
+  assert.deepEqual((app.signals.recentRuns(1)[0].summary.niches as string[]).sort(),['cocina','turnos']);
+});
+
+test('la lectura gratuita repite un fallo de red, pero respeta la espera de la fuente y el cierre',async()=>{
+  const {readSource}=await import('../src/retry.ts');
+  const controller=new AbortController();
+  let calls=0;
+  const response=await readSource(async()=>{
+    if(!calls++) throw new TypeError('fetch failed',{cause:Object.assign(new Error(),{code:'ECONNRESET'})});
+    return new Response('ok');
+  },controller.signal);
+  assert.equal(await response.text(),'ok');
+  assert.equal(calls,2);
+  for(const status of [429,503]){
+    const limited=await readSource(async()=>{calls++;return new Response(null,{status,headers:{'retry-after':'90'}});},controller.signal);
+    assert.equal(limited.status,status);
+  }
+  assert.equal(calls,4);
+  await assert.rejects(readSource(async()=>{
+    controller.abort();
+    calls++;
+    return new Response(null,{status:502});
+  },controller.signal),{name:'AbortError'});
+  assert.equal(calls,5);
+});
+
+test('la continuación cancela el plan si cambian las fuentes y no adelanta el siguiente ciclo',async t=>{
+  const ctx=await fixture(t,{script:{extract:()=>{throw new ClaudeError('not_sent','Sin conexión');}}});
+  await threeNiches(ctx);
+  const {app,post,clock,get,model}=ctx;
+  await app.runScheduledSignals();
+  await finishJobs(app);
+  assert.equal((await get('/api/health')).body.daily.nextAt,NOW+5*minute);
+  await post('/api/signals/schedule',{sources:['web_scout']});
+  clock.now+=5*minute;
+  assert.equal(await app.runScheduledSignals(),false);
+  assert.equal((await get('/api/health')).body.daily.nextAt,NOW+24*HOUR);
+  assert.equal(model.calls.extract,1);
+  assert.equal(model.calls.scout,0);
+});
